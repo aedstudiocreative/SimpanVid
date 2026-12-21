@@ -39,12 +39,12 @@ for (const dir of mipmaps) {
   }
 }
 
-// Update adaptive icon background color to #0B0F17
+// Update adaptive icon background color to #050911 (matching logo midnight background)
 const icBgPath = path.join(resDir, 'values', 'ic_launcher_background.xml');
 fs.mkdirSync(path.dirname(icBgPath), { recursive: true });
 fs.writeFileSync(
   icBgPath,
-  `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0B0F17</color>\n</resources>\n`,
+  `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#050911</color>\n</resources>\n`,
   'utf8',
 );
 
@@ -117,6 +117,17 @@ if (!gradle.includes('useLegacyPackaging')) {
   );
 }
 
+if (!gradle.includes('SIMPANVID_KEYSTORE_PATH')) {
+  gradle = gradle.replace(
+    /buildTypes\s*\{\s*release\s*\{/,
+    `buildTypes {\n        release {\n            if (System.getenv("SIMPANVID_KEYSTORE_PATH")) {\n                signingConfig signingConfigs.release\n            }`,
+  );
+  gradle = gradle.replace(
+    /buildTypes\s*\{/,
+    `signingConfigs {\n        release {\n            def ksPath = System.getenv("SIMPANVID_KEYSTORE_PATH")\n            if (ksPath != null && !ksPath.isEmpty()) {\n                storeFile file(ksPath)\n                storePassword System.getenv("SIMPANVID_KEYSTORE_PASSWORD")\n                keyAlias System.getenv("SIMPANVID_KEY_ALIAS") ?: "AED"\n                keyPassword System.getenv("SIMPANVID_KEY_PASSWORD") ?: System.getenv("SIMPANVID_KEYSTORE_PASSWORD")\n                enableV1Signing true\n                enableV2Signing true\n            }\n        }\n    }\n    buildTypes {`,
+  );
+}
+
 const depMarker = 'io.github.junkfood02.youtubedl-android:library';
 if (!gradle.includes(depMarker)) {
   gradle = gradle.replace(
@@ -126,7 +137,7 @@ if (!gradle.includes(depMarker)) {
 }
 
 fs.writeFileSync(appGradlePath, gradle, 'utf8');
-console.log('[patch-android] android/app/build.gradle diperbarui dengan youtubedl-android + ffmpeg.');
+console.log('[patch-android] android/app/build.gradle diperbarui dengan youtubedl-android + ffmpeg + signing release.');
 
 // 5. Patch AndroidManifest.xml (extractNativeLibs, network state, legacy Downloads write on API <= 28)
 const manifestPath = path.join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml');

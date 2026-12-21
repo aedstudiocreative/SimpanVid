@@ -37,9 +37,9 @@ export default function App() {
       const saved = localStorage.getItem(THEME_KEY);
       if (saved === 'dark') return true;
       if (saved === 'light') return false;
-      return false;
+      return true;
     } catch {
-      return false;
+      return true;
     }
   });
 
@@ -49,6 +49,10 @@ export default function App() {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', isDark ? '#050911' : '#EEF4FB');
     }
     try {
       localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
@@ -120,7 +124,11 @@ export default function App() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F8FA] text-slate-900 transition-colors dark:bg-[#0B0F17] dark:text-slate-100">
+    <div className="sv-ambient-bg relative flex min-h-screen flex-col text-slate-900 transition-colors dark:text-slate-100">
+      <div
+        aria-hidden="true"
+        className="sv-hero-aura pointer-events-none fixed left-1/2 top-[-120px] z-0 h-[360px] w-[min(92vw,760px)] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(37,137,255,0.22)_0%,rgba(56,189,248,0.12)_42%,transparent_72%)] blur-2xl dark:bg-[radial-gradient(ellipse_at_center,rgba(37,137,255,0.34)_0%,rgba(56,189,248,0.16)_42%,transparent_72%)]"
+      />
       <Header
         onNavigate={handleNavigate}
         isDark={isDark}
@@ -170,7 +178,7 @@ export default function App() {
       </PullToRefresh>
 
       {/* Footer extends behind fixed BottomNav so zero empty gap remains underneath */}
-      <footer className="border-t border-slate-200 bg-white pb-[calc(4rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-[#0B0F17]">
+      <footer className="relative z-10 border-t border-sky-200/70 bg-white/70 pb-[calc(4rem+env(safe-area-inset-bottom))] backdrop-blur-md dark:border-sky-300/10 dark:bg-[#050911]/80">
         <div className="mx-auto flex max-w-4xl flex-col items-center justify-between gap-3 px-4 py-5 text-center text-xs text-slate-500 sm:flex-row sm:text-left dark:text-slate-400">
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-start">
             <button

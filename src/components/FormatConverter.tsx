@@ -320,10 +320,10 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
   return (
     <section className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:py-12">
       <div className="max-w-2xl">
-        <h1 className="headline-balance text-3xl font-bold tracking-[-0.02em] text-slate-900 dark:text-white">
+        <h1 className="sv-title-gradient headline-balance text-3xl font-bold tracking-[-0.025em]">
           Konverter Format Video &amp; Audio
         </h1>
-        <p className="mt-2 text-[15px] text-slate-600 dark:text-slate-400">
+        <p className="mt-2 text-[15px] text-slate-600 dark:text-sky-100/70">
           Unggah berkas media dari perangkat Anda untuk diubah ke MP4, WebM, MKV, MOV, AVI, MP3, M4A, WAV, FLAC, atau GIF. Mendukung pengaturan resolusi hingga 4K (2160p), pemotongan durasi, dan penyesuaian bitrate secara langsung.
         </p>
       </div>
@@ -349,10 +349,10 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={onDrop}
-          className={`mt-7 flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-16 text-center transition-colors ${
+          className={`sv-glass mt-7 flex flex-col items-center justify-center rounded-2xl border-dashed px-6 py-16 text-center transition-all ${
             dragging
-              ? 'border-[#0B5FFF] bg-[#0B5FFF]/5 dark:border-blue-500 dark:bg-blue-500/10'
-              : 'border-slate-300 bg-white hover:border-slate-400 dark:border-slate-700 dark:bg-[#111827] dark:hover:border-slate-600'
+              ? 'border-sky-400 bg-sky-500/10 shadow-[0_0_32px_-8px_rgba(56,189,248,0.5)]'
+              : 'border-sky-300/40 hover:border-sky-400/60 dark:border-sky-300/25 dark:hover:border-sky-400/50'
           }`}
         >
           {!isNative && (
@@ -396,7 +396,7 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
                 fileInputRef.current?.click();
               }
             }}
-            className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#0B5FFF] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#094DD4] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+            className="sv-btn-primary mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 text-sm font-semibold disabled:opacity-50"
           >
             <span>Pilih Berkas dari Perangkat</span>
           </button>
@@ -415,7 +415,7 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
 
       {/* Loaded File Inspector & Conversion Controls */}
       {uploadInfo && (
-        <div className="mt-7 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#111827]">
+        <div className="sv-glass mt-7 rounded-2xl p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3.5 min-w-0">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#0B5FFF]/10 text-[#0B5FFF] dark:bg-blue-500/15 dark:text-blue-400">
@@ -485,10 +485,10 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
                     type="button"
                     disabled={converting}
                     onClick={() => setFormat(opt.id)}
-                    className={`flex flex-col items-start rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                    className={`flex flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-all ${
                       active
-                        ? 'border-[#0B5FFF] bg-[#0B5FFF]/5 text-slate-900 dark:border-blue-500 dark:bg-blue-500/10 dark:text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-300 dark:hover:border-slate-700'
+                        ? 'border-sky-400/75 bg-sky-500/12 text-slate-900 shadow-[0_0_20px_-8px_rgba(56,189,248,0.55)] dark:text-white'
+                        : 'border-sky-200/70 bg-white/60 text-slate-700 hover:border-sky-400/50 dark:border-sky-300/15 dark:bg-[#0B1322]/60 dark:text-slate-200 dark:hover:border-sky-400/40'
                     }`}
                   >
                     <span className="text-sm font-semibold">{opt.label}</span>
@@ -631,7 +631,7 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
               type="button"
               onClick={handleConvert}
               disabled={converting}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B5FFF] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#094DD4] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap dark:bg-blue-600 dark:hover:bg-blue-500"
+              className="sv-btn-primary inline-flex min-h-[44px] items-center gap-2 rounded-xl px-6 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
             >
               {converting ? (
                 <>
@@ -646,17 +646,19 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
 
           {/* Live progress & completed state */}
           {job && job.state !== 'error' && (
-            <div className="mt-6 border-t border-slate-100 pt-5 dark:border-slate-800">
+            <div className="mt-6 border-t border-sky-200/60 pt-5 dark:border-sky-300/12">
               <div className="flex items-center justify-between gap-4 text-xs">
-                <span className="font-medium text-slate-700 dark:text-slate-200">{job.message}</span>
-                <span className="font-mono font-medium tabular-nums text-slate-600 dark:text-slate-400">
+                <span className="font-medium text-slate-700 dark:text-sky-100">{job.message}</span>
+                <span className="font-mono font-medium tabular-nums text-slate-600 dark:text-sky-300">
                   {job.progress}%
                 </span>
               </div>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-sky-100/80 dark:bg-sky-950/70">
                 <div
                   className={`h-full rounded-full transition-all duration-200 ${
-                    job.state === 'completed' ? 'bg-emerald-600' : 'bg-[#0B5FFF] dark:bg-blue-500'
+                    job.state === 'completed'
+                      ? 'bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.55)]'
+                      : 'bg-gradient-to-r from-[#1A5EFF] via-[#2589FF] to-[#38BDF8] shadow-[0_0_12px_rgba(56,189,248,0.65)]'
                   }`}
                   style={{ width: `${Math.max(4, job.progress)}%` }}
                 />

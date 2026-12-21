@@ -106,14 +106,14 @@ export function InfoModal({ activeDoc, onSelectDoc, onClose }: InfoModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#03060C]/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Informasi Aplikasi"
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-xl sm:rounded-2xl dark:border-slate-800 dark:bg-[#111827]"
+        className="sv-glass flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -142,8 +142,8 @@ export function InfoModal({ activeDoc, onSelectDoc, onClose }: InfoModalProps) {
                 onClick={() => onSelectDoc(tab.id)}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   active
-                    ? 'bg-[#0B5FFF]/10 text-[#0B5FFF] dark:bg-blue-500/15 dark:text-blue-400'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
+                    ? 'bg-sky-500/15 text-[#1D6BFF] ring-1 ring-sky-400/30 dark:text-sky-300'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white'
                 }`}
               >
                 {tab.label}
@@ -192,7 +192,7 @@ export function InfoModal({ activeDoc, onSelectDoc, onClose }: InfoModalProps) {
                     type="button"
                     disabled={updatingEngine}
                     onClick={() => void handleUpdateNativeEngine()}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#0B5FFF] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#094DD4] disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
+                    className="sv-btn-primary inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-semibold disabled:opacity-60"
                   >
                     {updatingEngine ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -239,7 +239,7 @@ export function InfoModal({ activeDoc, onSelectDoc, onClose }: InfoModalProps) {
                     <button
                       type="button"
                       onClick={handleSaveServerUrl}
-                      className="inline-flex h-9 items-center justify-center rounded-lg bg-[#0B5FFF] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#094DD4] whitespace-nowrap dark:bg-blue-600 dark:hover:bg-blue-500"
+                      className="sv-btn-primary inline-flex h-9 items-center justify-center rounded-lg px-3.5 text-xs font-semibold whitespace-nowrap"
                     >
                       Simpan
                     </button>

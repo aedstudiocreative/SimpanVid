@@ -94,7 +94,7 @@ export function PullToRefresh({
       {/* Floating indicator anchored near top of content */}
       <div
         aria-live="polite"
-        className={`pointer-events-none fixed left-1/2 top-16 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-slate-200 bg-white/95 px-3.5 py-2 text-xs font-medium text-slate-700 shadow-md backdrop-blur transition-all duration-150 dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200 ${
+        className={`pointer-events-none fixed left-1/2 top-16 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-sky-200/90 bg-white/90 px-3.5 py-2 text-xs font-medium text-slate-700 shadow-[0_8px_28px_-8px_rgba(37,137,255,0.45)] backdrop-blur-xl transition-all duration-150 dark:border-sky-300/25 dark:bg-[#0B1322]/92 dark:text-sky-100 ${
           visible ? 'opacity-100' : 'opacity-0'
         }`}
         style={{
@@ -103,13 +103,13 @@ export function PullToRefresh({
       >
         {refreshing ? (
           <>
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0B5FFF] dark:text-blue-400" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1D6BFF] dark:text-sky-300" />
             <span>Menyegarkan tampilan...</span>
           </>
         ) : (
           <>
             <ArrowDown
-              className={`h-3.5 w-3.5 text-[#0B5FFF] transition-transform duration-150 dark:text-blue-400 ${
+              className={`h-3.5 w-3.5 text-[#1D6BFF] transition-transform duration-150 dark:text-sky-300 ${
                 ready ? 'rotate-180' : ''
               }`}
             />

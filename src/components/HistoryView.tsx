@@ -41,10 +41,10 @@ export function HistoryView({
     <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:py-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="headline-balance text-3xl font-bold tracking-[-0.02em] text-slate-900 dark:text-white">
+          <h1 className="sv-title-gradient headline-balance text-3xl font-bold tracking-[-0.025em]">
             Riwayat Aktivitas
           </h1>
-          <p className="mt-2 text-[15px] text-slate-600 dark:text-slate-400">
+          <p className="mt-2 text-[15px] text-slate-600 dark:text-sky-100/70">
             Catatan unduhan dan konversi disimpan secara lokal di peramban Anda.
           </p>
         </div>
@@ -128,7 +128,7 @@ export function HistoryView({
       )}
 
       {items.length === 0 ? (
-        <div className="mt-8 rounded-xl border border-dashed border-slate-300 bg-white/60 px-6 py-14 text-center dark:border-slate-700 dark:bg-slate-900/40">
+        <div className="sv-glass mt-8 rounded-2xl border-dashed px-6 py-14 text-center">
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">
             Belum ada riwayat unduhan
           </h2>
@@ -138,20 +138,20 @@ export function HistoryView({
           <button
             type="button"
             onClick={onStartDownloading}
-            className="mt-5 inline-flex h-10 items-center rounded-lg bg-[#0B5FFF] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#094DD4] dark:bg-blue-600 dark:hover:bg-blue-500"
+            className="sv-btn-primary mt-5 inline-flex min-h-[44px] items-center rounded-xl px-5 text-sm font-semibold"
           >
             Mulai Unduh Video
           </button>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="mt-8 rounded-xl border border-slate-200 bg-white px-6 py-12 text-center dark:border-slate-800 dark:bg-[#111827]">
+        <div className="sv-glass mt-8 rounded-2xl px-6 py-12 text-center">
           <p className="text-sm text-slate-600 dark:text-slate-400">
             Tidak ada catatan yang cocok dengan pencarian Anda.
           </p>
         </div>
       ) : (
-        <div className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111827]">
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="sv-glass mt-6 overflow-hidden rounded-2xl">
+          <ul className="divide-y divide-sky-200/50 dark:divide-sky-300/10">
             {filtered.map((item) => (
               <li
                 key={item.id}

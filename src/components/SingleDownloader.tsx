@@ -481,19 +481,19 @@ export function SingleDownloader({
   return (
     <section className="mx-auto max-w-4xl px-4 pt-12 pb-10 sm:px-6 lg:pt-16">
       {/* Focused Hero */}
-      <div className="mx-auto max-w-2xl text-center">
-        <h1 className="headline-balance text-[clamp(2rem,4.6vw,3.35rem)] font-bold leading-[1.1] tracking-[-0.03em] text-slate-900 dark:text-white">
+      <div className="relative mx-auto max-w-2xl text-center">
+        <h1 className="sv-title-gradient headline-balance text-[clamp(2rem,4.6vw,3.35rem)] font-bold leading-[1.1] tracking-[-0.03em]">
           {activeHero.title}
         </h1>
-        <p className="mt-4 text-[15px] leading-relaxed text-slate-600 sm:text-base dark:text-slate-400">
+        <p className="mt-4 text-[15px] leading-relaxed text-slate-600 sm:text-base dark:text-sky-100/70">
           {activeHero.subtitle}
         </p>
       </div>
 
-      {/* Dominant Focal Anchor: URL Input Bar */}
+      {/* Dominant Focal Anchor: Luminous Glass URL Input Bar */}
       <form
         onSubmit={handleSubmit}
-        className="mt-8 rounded-xl border border-slate-200 bg-white p-2 shadow-sm transition-colors focus-within:border-[#0B5FFF] focus-within:ring-4 focus-within:ring-[#0B5FFF]/10 dark:border-slate-800 dark:bg-[#111827] dark:focus-within:border-blue-500 dark:focus-within:ring-blue-500/15"
+        className="sv-focal-bar mt-8 rounded-2xl p-2 transition-all"
       >
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex flex-1 items-center">
@@ -539,7 +539,7 @@ export function SingleDownloader({
           <button
             type="submit"
             disabled={inspecting || !url.trim()}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-[#0B5FFF] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#094DD4] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5FFF] focus-visible:ring-offset-2 dark:bg-blue-600 dark:hover:bg-blue-500"
+            className="sv-btn-primary inline-flex h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#050911]"
           >
             {inspecting ? (
               <>
@@ -591,14 +591,14 @@ export function SingleDownloader({
 
       {/* Loading Skeleton matching result card */}
       {inspecting && !mediaInfo && (
-        <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+        <div className="sv-glass mt-8 rounded-2xl p-5">
           <div className="flex flex-col gap-5 sm:flex-row">
-            <div className="aspect-video w-full animate-pulse rounded-lg bg-slate-200 sm:w-64 sm:shrink-0 dark:bg-slate-800" />
+            <div className="aspect-video w-full animate-pulse rounded-xl bg-sky-200/40 sm:w-64 sm:shrink-0 dark:bg-sky-900/30" />
             <div className="flex-1 space-y-3 py-1">
-              <div className="h-4 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-              <div className="h-6 w-4/5 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-              <div className="h-4 w-1/2 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-              <div className="mt-4 h-10 w-full animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
+              <div className="h-4 w-32 animate-pulse rounded bg-sky-200/40 dark:bg-sky-900/30" />
+              <div className="h-6 w-4/5 animate-pulse rounded bg-sky-200/40 dark:bg-sky-900/30" />
+              <div className="h-4 w-1/2 animate-pulse rounded bg-sky-200/40 dark:bg-sky-900/30" />
+              <div className="mt-4 h-10 w-full animate-pulse rounded-lg bg-sky-200/40 dark:bg-sky-900/30" />
             </div>
           </div>
         </div>
@@ -606,7 +606,7 @@ export function SingleDownloader({
 
       {/* Inspected Media Result */}
       {mediaInfo && !inspecting && (
-        <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#111827]">
+        <div className="sv-glass mt-8 rounded-2xl p-5 sm:p-6">
           <div className="flex flex-col gap-6 sm:flex-row">
             <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-slate-100 sm:w-64 sm:shrink-0 dark:bg-slate-800">
               <MediaThumbnail
@@ -882,7 +882,7 @@ export function SingleDownloader({
                 job?.state === 'downloading' ||
                 job?.state === 'converting'
               }
-              className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#0B5FFF] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#094DD4] active:bg-[#0842B5] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap sm:flex-1 dark:bg-blue-600 dark:hover:bg-blue-500"
+              className="sv-btn-primary inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap sm:flex-1"
             >
               {startingJob || job?.state === 'downloading' || job?.state === 'converting' ? (
                 <>
@@ -910,7 +910,7 @@ export function SingleDownloader({
                   job?.state === 'downloading' ||
                   job?.state === 'converting'
                 }
-                className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-semibold text-slate-900 transition-colors hover:border-[#0B5FFF] hover:bg-[#0B5FFF]/5 hover:text-[#0B5FFF] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap sm:w-auto dark:border-slate-700 dark:bg-slate-800/80 dark:text-white dark:hover:border-blue-400 dark:hover:text-blue-400"
+                className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-5 py-2.5 text-sm font-semibold text-slate-900 transition-all hover:border-sky-400/70 hover:bg-sky-100/70 hover:text-[#1D6BFF] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap sm:w-auto dark:border-sky-300/20 dark:bg-[#0D1A2E]/80 dark:text-sky-100 dark:hover:border-sky-400/60 dark:hover:text-sky-200"
               >
                 <Music className="h-4 w-4 shrink-0" />
                 <span>Unduh sebagai MP3 ({audioBitrate.replace('k', ' kbps')})</span>
@@ -1033,10 +1033,12 @@ export function SingleDownloader({
                   {job.progress}%
                 </span>
               </div>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-sky-100/80 dark:bg-sky-950/70">
                 <div
                   className={`h-full rounded-full transition-all duration-200 ${
-                    job.state === 'completed' ? 'bg-emerald-600' : 'bg-[#0B5FFF] dark:bg-blue-500'
+                    job.state === 'completed'
+                      ? 'bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.55)]'
+                      : 'bg-gradient-to-r from-[#1A5EFF] via-[#2589FF] to-[#38BDF8] shadow-[0_0_12px_rgba(56,189,248,0.65)]'
                   }`}
                   style={{ width: `${Math.max(4, job.progress)}%` }}
                 />

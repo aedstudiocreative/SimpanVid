@@ -4,8 +4,8 @@
   "description": "Unduh video media sosial hingga 4K, konversi format, dan unduh MP3 tanpa iklan.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0B0F17",
-  "theme_color": "#0B5FFF",
+  "background_color": "#050911",
+  "theme_color": "#1D6BFF",
   "orientation": "portrait",
   "icons": [
     {

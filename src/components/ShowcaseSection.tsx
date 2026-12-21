@@ -51,11 +51,11 @@ export function ShowcaseSection() {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 pb-16 sm:px-6">
-      {/* Compact stacked supported platforms grid replacing wide strip & all illustrations */}
-      <div className="border-t border-slate-200 pt-10 dark:border-slate-800">
+    <div className="relative z-10 mx-auto max-w-4xl px-4 pb-16 sm:px-6">
+      {/* Compact stacked supported platforms grid */}
+      <div className="border-t border-sky-200/70 pt-10 dark:border-sky-300/12">
         <div className="text-center">
-          <h2 className="text-xl font-bold tracking-[-0.02em] text-slate-900 sm:text-2xl dark:text-white">
+          <h2 className="text-xl font-bold tracking-[-0.02em] text-slate-900 sm:text-2xl dark:text-sky-50">
             Platform &amp; sumber yang didukung
           </h2>
           <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600 dark:text-slate-400">
@@ -67,7 +67,7 @@ export function ShowcaseSection() {
           {ALL_PLATFORMS.map((platform) => (
             <div
               key={platform.id}
-              className="flex flex-col items-start rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-[#111827] dark:hover:border-slate-700"
+              className="sv-glass sv-card-hover flex flex-col items-start rounded-xl p-4"
             >
               <PlatformIcon platform={platform.id} className="h-8 w-8 shrink-0" />
               <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
@@ -83,10 +83,10 @@ export function ShowcaseSection() {
 
       {/* Quiet FAQ accordion */}
       <div className="mx-auto mt-16 max-w-3xl">
-        <h2 className="text-2xl font-bold tracking-[-0.02em] text-slate-900 dark:text-white">
+        <h2 className="text-2xl font-bold tracking-[-0.02em] text-slate-900 dark:text-sky-50">
           Pertanyaan yang sering diajukan
         </h2>
-        <div className="mt-6 divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+        <div className="sv-glass mt-6 divide-y divide-sky-200/60 overflow-hidden rounded-2xl px-5 dark:divide-sky-300/12">
           {FAQ_ITEMS.map((item, idx) => {
             const isOpen = openIdx === idx;
             return (
@@ -95,11 +95,11 @@ export function ShowcaseSection() {
                   type="button"
                   onClick={() => setOpenIdx(isOpen ? null : idx)}
                   aria-expanded={isOpen}
-                  className="flex w-full items-center justify-between gap-4 py-4 text-left text-sm font-semibold text-slate-900 transition-colors hover:text-[#0B5FFF] dark:text-white dark:hover:text-blue-400"
+                  className="flex w-full items-center justify-between gap-4 py-4 text-left text-sm font-semibold text-slate-900 transition-colors hover:text-[#1D6BFF] dark:text-slate-100 dark:hover:text-sky-300"
                 >
                   <span>{item.q}</span>
                   <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
+                    className={`h-4 w-4 shrink-0 text-sky-500/80 transition-transform duration-200 dark:text-sky-300/80 ${
                       isOpen ? 'rotate-180' : ''
                     }`}
                   />

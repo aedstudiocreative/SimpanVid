@@ -382,16 +382,16 @@ export function BatchDownloader({ onRecordHistory, onSwitchToConverter }: BatchD
   return (
     <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:py-12">
       <div className="max-w-2xl">
-        <h1 className="headline-balance text-3xl font-bold tracking-[-0.02em] text-slate-900 dark:text-white">
+        <h1 className="sv-title-gradient headline-balance text-3xl font-bold tracking-[-0.025em]">
           Unduh Batch
         </h1>
-        <p className="mt-2 text-[15px] text-slate-600 dark:text-slate-400">
+        <p className="mt-2 text-[15px] text-slate-600 dark:text-sky-100/70">
           Masukkan hingga 20 tautan sekaligus (satu tautan per baris). Atur format dan resolusi hingga 4K untuk tiap video, lalu unduh satu per satu atau gabungkan menjadi satu arsip ZIP.
         </p>
       </div>
 
       {/* Input Panel */}
-      <div className="mt-7 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#111827]">
+      <div className="sv-glass mt-7 rounded-2xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label
             htmlFor="batch-urls"
@@ -492,7 +492,7 @@ export function BatchDownloader({ onRecordHistory, onSwitchToConverter }: BatchD
             type="button"
             onClick={handleInspectAll}
             disabled={inspectingAll || parsedUrls.length === 0}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0B5FFF] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#094DD4] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
+            className="sv-btn-primary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             {inspectingAll ? (
               <>
@@ -521,9 +521,9 @@ export function BatchDownloader({ onRecordHistory, onSwitchToConverter }: BatchD
 
       {/* Batch Queue List */}
       {items.length > 0 ? (
-        <div className="mt-7 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111827]">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
-            <p className="text-xs font-medium text-slate-600 tabular-nums dark:text-slate-400">
+        <div className="sv-glass mt-7 rounded-2xl">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200/60 px-5 py-3.5 dark:border-sky-300/12">
+            <p className="text-xs font-medium text-slate-600 tabular-nums dark:text-sky-100/75">
               {items.length} tautan diperiksa
               <span aria-hidden="true" className="mx-2">·</span>
               {readyCount} siap diunduh
@@ -536,7 +536,7 @@ export function BatchDownloader({ onRecordHistory, onSwitchToConverter }: BatchD
                   type="button"
                   onClick={handleDownloadAllReady}
                   disabled={downloadingCount > 0}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0B5FFF] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#094DD4] disabled:opacity-50 whitespace-nowrap"
+                  className="sv-btn-primary inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold disabled:opacity-50 whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Unduh Semua ({readyCount})</span>
@@ -612,9 +612,9 @@ export function BatchDownloader({ onRecordHistory, onSwitchToConverter }: BatchD
 
                       {item.status === 'downloading' && (
                         <div className="mt-2 max-w-xs">
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-sky-100/80 dark:bg-sky-950/70">
                             <div
-                              className="h-full rounded-full bg-[#0B5FFF] transition-all duration-200"
+                              className="h-full rounded-full bg-gradient-to-r from-[#1A5EFF] to-[#38BDF8] shadow-[0_0_10px_rgba(56,189,248,0.65)] transition-all duration-200"
                               style={{ width: `${Math.max(5, item.progress)}%` }}
                             />
                           </div>
@@ -697,7 +697,7 @@ export function BatchDownloader({ onRecordHistory, onSwitchToConverter }: BatchD
                       <button
                         type="button"
                         onClick={() => void startItemDownload(item)}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#0B5FFF] px-3 text-xs font-semibold text-white hover:bg-[#094DD4] whitespace-nowrap"
+                        className="sv-btn-primary inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold whitespace-nowrap"
                       >
                         <Download className="h-3.5 w-3.5" />
                         <span>Unduh</span>
@@ -745,7 +745,7 @@ export function BatchDownloader({ onRecordHistory, onSwitchToConverter }: BatchD
           </ul>
         </div>
       ) : (
-        <div className="mt-7 rounded-xl border border-dashed border-slate-300 bg-white/60 px-6 py-10 text-center dark:border-slate-700 dark:bg-slate-900/40">
+        <div className="sv-glass mt-7 rounded-2xl border-dashed px-6 py-10 text-center">
           <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
             Antrean batch masih kosong
           </p>

@@ -30,11 +30,11 @@ export function ExitConfirmModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="exit-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 px-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#03060C]/70 px-4 backdrop-blur-sm"
       onClick={onCancel}
     >
       <div
-        className="relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-[#111827]"
+        className="sv-glass relative w-full max-w-sm rounded-2xl p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <button

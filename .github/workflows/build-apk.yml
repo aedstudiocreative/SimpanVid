@@ -1,4 +1,4 @@
-name: Build SimpanVid APK (Tanpa Server)
+name: Build SimpanVid Release APK (AED)
 
 on:
   workflow_dispatch:
@@ -41,18 +41,54 @@ jobs:
             npx cap add android
           fi
 
-      - name: Patch Android with native yt-dlp + ffmpeg plugin
+      - name: Patch Android with native yt-dlp + ffmpeg plugin & release signing
         run: node native-android/patch-android.mjs
 
       - name: Sync Capacitor web assets
         run: npx cap sync android
 
-      - name: Build Debug APK
+      - name: Prepare release keystore (CN=AED STUDIO CREATIVE)
+        env:
+          SECRET_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KS_PATH="$RUNNER_TEMP/aed-release.keystore"
+          if [ -n "$SECRET_KEYSTORE_BASE64" ] && [ -n "$SECRET_KEYSTORE_PASSWORD" ]; then
+            echo "Menggunakan keystore permanen dari GitHub Secrets."
+            echo "$SECRET_KEYSTORE_BASE64" | base64 -d > "$KS_PATH"
+            KS_PASS="$SECRET_KEYSTORE_PASSWORD"
+            KEY_ALIAS="${SECRET_KEY_ALIAS:-AED}"
+            KEY_PASS="${SECRET_KEY_PASSWORD:-$KS_PASS}"
+          else
+            echo "Keystore secret belum diatur — membuat sertifikat rilis sementara untuk CN=AED STUDIO CREATIVE, OU=MALANGBONG, O=GARUT, C=ID."
+            KS_PASS="$(openssl rand -hex 24)"
+            echo "::add-mask::$KS_PASS"
+            KEY_ALIAS="AED"
+            KEY_PASS="$KS_PASS"
+            keytool -genkeypair -noprompt \
+              -storetype PKCS12 \
+              -keystore "$KS_PATH" \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$KS_PASS" \
+              -keypass "$KEY_PASS" \
+              -dname "CN=AED STUDIO CREATIVE, OU=MALANGBONG, O=GARUT, C=ID"
+          fi
+          echo "SIMPANVID_KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
+          echo "SIMPANVID_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          echo "SIMPANVID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "SIMPANVID_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+
+      - name: Build Release APK
         working-directory: android
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleDebug --no-daemon \
+          ./gradlew assembleRelease --no-daemon \
             -Dorg.gradle.jvmargs="-Xmx3072m -Dfile.encoding=UTF-8" \
             -Dorg.gradle.internal.http.connectionTimeout=120000 \
             -Dorg.gradle.internal.http.socketTimeout=180000 \
@@ -64,8 +100,47 @@ jobs:
               exit 1
             )
 
-      - name: Upload APK artifact
+      - name: Align, sign with AED.RSA/AED.SF (v1+v2+v3), and verify certificate
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS_DIR="$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)"
+          ZIPALIGN="${BUILD_TOOLS_DIR}/zipalign"
+          APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
+
+          SRC_APK="$(find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)"
+          if [ -z "$SRC_APK" ]; then
+            echo "APK release tidak ditemukan!"
+            exit 1
+          fi
+
+          WORK_APK="$RUNNER_TEMP/simpanvid-clean.apk"
+          ALIGNED_APK="$RUNNER_TEMP/simpanvid-aligned.apk"
+          FINAL_APK="SimpanVid-Release-AED.apk"
+
+          cp "$SRC_APK" "$WORK_APK"
+          # Strip existing JAR signature files so META-INF/AED.SF & META-INF/AED.RSA are guaranteed clean
+          zip -q -d "$WORK_APK" "META-INF/*.SF" "META-INF/*.RSA" "META-INF/*.DSA" "META-INF/*.EC" "META-INF/MANIFEST.MF" 2>/dev/null || true
+
+          "$ZIPALIGN" -p -f 4 "$WORK_APK" "$ALIGNED_APK"
+          "$APKSIGNER" sign \
+            --ks "$SIMPANVID_KEYSTORE_PATH" \
+            --ks-key-alias "$SIMPANVID_KEY_ALIAS" \
+            --ks-pass env:SIMPANVID_KEYSTORE_PASSWORD \
+            --key-pass env:SIMPANVID_KEY_PASSWORD \
+            --v1-signer-name AED \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$FINAL_APK" \
+            "$ALIGNED_APK"
+
+          echo "===== VERIFIKASI META-INF AED.SF & AED.RSA ====="
+          unzip -l "$FINAL_APK" | grep -E "META-INF/AED\.(SF|RSA)"
+          echo "===== VERIFIKASI SERTIFIKAT APK ====="
+          "$APKSIGNER" verify --verbose --print-certs "$FINAL_APK"
+
+      - name: Upload signed Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SimpanVid-APK-TanpaServer
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: SimpanVid-Release-AED-APK
+          path: SimpanVid-Release-AED.apk
