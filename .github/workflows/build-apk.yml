@@ -36,6 +36,7 @@ jobs:
 
       - name: Generate Android project
         run: |
+          rm -f capacitor.config.ts
           if [ ! -d "android" ]; then
             npx cap add android
           fi
