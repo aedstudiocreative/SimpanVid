@@ -104,7 +104,7 @@ Salin `.env.example` menjadi `.env` jika ingin mengonfigurasi provider ekstraksi
 │   ├── lib/                         # api.ts, nativeEngine.ts, download.ts, constants.ts, history.ts
 │   └── types/                       # Definisi tipe TypeScript
 ├── server.ts                        # Server Express + Vite middleware + CORS allowlist
-├── capacitor.config.ts              # Konfigurasi Capacitor Android
+├── capacitor.config.json            # Konfigurasi Capacitor Android
 ├── APK_BUILD_GUIDE.md               # Panduan build APK dari HP via GitHub
 └── .env.example                     # Contoh variabel lingkungan
 ```

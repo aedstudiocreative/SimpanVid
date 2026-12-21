@@ -338,7 +338,7 @@ public class SimpanVidNativePlugin extends Plugin {
                 ensureInitialized(ctx);
                 YoutubeDL.UpdateStatus status = YoutubeDL.getInstance().updateYoutubeDL(
                         ctx.getApplicationContext(),
-                        YoutubeDL.UpdateChannel.STABLE
+                        YoutubeDL.UpdateChannel._STABLE
                 );
                 String ver = YoutubeDL.getInstance().version(ctx.getApplicationContext());
                 JSObject res = new JSObject();

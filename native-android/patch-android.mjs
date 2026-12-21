@@ -61,7 +61,7 @@ const depMarker = 'io.github.junkfood02.youtubedl-android:library';
 if (!gradle.includes(depMarker)) {
   gradle = gradle.replace(
     /dependencies\s*\{/,
-    `dependencies {\n    implementation "io.github.junkfood02.youtubedl-android:library:${YOUTUBEDL_VERSION}"\n    implementation "io.github.junkfood02.youtubedl-android:ffmpeg:${YOUTUBEDL_VERSION}"`,
+    `dependencies {\n    implementation platform("org.jetbrains.kotlin:kotlin-bom:1.9.24")\n    implementation "io.github.junkfood02.youtubedl-android:library:${YOUTUBEDL_VERSION}"\n    implementation "io.github.junkfood02.youtubedl-android:ffmpeg:${YOUTUBEDL_VERSION}"`,
   );
 }
 
