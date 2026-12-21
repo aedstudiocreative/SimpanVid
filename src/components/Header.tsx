@@ -14,9 +14,16 @@ export function Header({ onNavigate, isDark, onToggleTheme }: HeaderProps) {
         <button
           type="button"
           onClick={() => onNavigate('pengunduh')}
-          className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5FFF] focus-visible:ring-offset-2 dark:text-white dark:focus-visible:ring-offset-[#0B0F17]"
+          className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5FFF] focus-visible:ring-offset-2 dark:text-white dark:focus-visible:ring-offset-[#0B0F17]"
         >
-          SimpanVid
+          <img
+            src="/favicon.png"
+            alt=""
+            width={26}
+            height={26}
+            className="h-[26px] w-[26px] rounded-lg object-cover ring-1 ring-slate-200/80 dark:ring-slate-700/80"
+          />
+          <span>SimpanVid</span>
         </button>
 
         <button

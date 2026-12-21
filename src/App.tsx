@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BatchDownloader } from './components/BatchDownloader';
 import { BottomNav } from './components/BottomNav';
+import { ExitConfirmModal } from './components/ExitConfirmModal';
 import { FormatConverter } from './components/FormatConverter';
 import { Header } from './components/Header';
 import { HistoryView } from './components/HistoryView';
 import { InfoModal, type InfoDocId } from './components/InfoModal';
+import { PullToRefresh } from './components/PullToRefresh';
 import { ShowcaseSection } from './components/ShowcaseSection';
 import { SingleDownloader } from './components/SingleDownloader';
 import {
@@ -13,15 +15,22 @@ import {
   loadHistory,
   removeHistoryItem,
 } from './lib/history';
+import { isNativeAndroidEngine, nativeExitApp } from './lib/nativeEngine';
 import type { AppView, HistoryItem } from './types/media';
 
 const THEME_KEY = 'simpanvid_theme';
+const TITLE_VARIANT_COUNT = 6;
 
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('pengunduh');
   const [activeInfoDoc, setActiveInfoDoc] = useState<InfoDocId | null>(null);
+  const [showExitModal, setShowExitModal] = useState(false);
   const [history, setHistory] = useState<HistoryItem[]>(() => loadHistory());
   const [reuseUrl, setReuseUrl] = useState<string | undefined>(undefined);
+  const [titleVariant, setTitleVariant] = useState<number>(() =>
+    Math.floor(Math.random() * TITLE_VARIANT_COUNT),
+  );
+  const isNative = isNativeAndroidEngine();
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
@@ -48,6 +57,38 @@ export default function App() {
     }
   }, [isDark]);
 
+  // Handle Android hardware / gesture back button dispatched by MainActivity
+  useEffect(() => {
+    function handleHardwareBack() {
+      if (activeInfoDoc !== null) {
+        setActiveInfoDoc(null);
+        return;
+      }
+      if (showExitModal) {
+        setShowExitModal(false);
+        return;
+      }
+      if (activeView !== 'pengunduh') {
+        setActiveView('pengunduh');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      setShowExitModal(true);
+    }
+
+    window.addEventListener('simpanvid:back', handleHardwareBack);
+    return () => window.removeEventListener('simpanvid:back', handleHardwareBack);
+  }, [activeInfoDoc, showExitModal, activeView]);
+
+  const handleShuffleTitle = useCallback(() => {
+    setTitleVariant((prev) => (prev + 1) % TITLE_VARIANT_COUNT);
+  }, []);
+
+  const handlePullRefresh = useCallback(() => {
+    setHistory(loadHistory());
+    setTitleVariant((prev) => (prev + 1) % TITLE_VARIANT_COUNT);
+  }, []);
+
   function handleNavigate(view: AppView) {
     setActiveView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -71,6 +112,13 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function handleConfirmExit() {
+    setShowExitModal(false);
+    if (isNative) {
+      void nativeExitApp();
+    }
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-[#F7F8FA] text-slate-900 transition-colors dark:bg-[#0B0F17] dark:text-slate-100">
       <Header
@@ -79,40 +127,47 @@ export default function App() {
         onToggleTheme={() => setIsDark((prev) => !prev)}
       />
 
-      <main className="flex-1">
-        {activeView === 'pengunduh' && (
-          <>
-            <SingleDownloader
-              initialUrl={reuseUrl}
-              onConsumeInitialUrl={() => setReuseUrl(undefined)}
-              onSwitchToConverter={() => handleNavigate('konverter')}
+      <PullToRefresh
+        onRefresh={handlePullRefresh}
+        disabled={activeInfoDoc !== null || showExitModal}
+      >
+        <main className="flex-1">
+          {activeView === 'pengunduh' && (
+            <>
+              <SingleDownloader
+                initialUrl={reuseUrl}
+                titleVariant={titleVariant}
+                onShuffleTitle={handleShuffleTitle}
+                onConsumeInitialUrl={() => setReuseUrl(undefined)}
+                onSwitchToConverter={() => handleNavigate('konverter')}
+                onRecordHistory={handleRecordHistory}
+              />
+              <ShowcaseSection />
+            </>
+          )}
+
+          {activeView === 'batch' && (
+            <BatchDownloader
               onRecordHistory={handleRecordHistory}
+              onSwitchToConverter={() => handleNavigate('konverter')}
             />
-            <ShowcaseSection />
-          </>
-        )}
+          )}
 
-        {activeView === 'batch' && (
-          <BatchDownloader
-            onRecordHistory={handleRecordHistory}
-            onSwitchToConverter={() => handleNavigate('konverter')}
-          />
-        )}
+          {activeView === 'konverter' && (
+            <FormatConverter onRecordHistory={handleRecordHistory} />
+          )}
 
-        {activeView === 'konverter' && (
-          <FormatConverter onRecordHistory={handleRecordHistory} />
-        )}
-
-        {activeView === 'riwayat' && (
-          <HistoryView
-            items={history}
-            onReuseUrl={handleReuseUrl}
-            onRemoveItem={handleRemoveHistory}
-            onClearAll={handleClearHistory}
-            onStartDownloading={() => handleNavigate('pengunduh')}
-          />
-        )}
-      </main>
+          {activeView === 'riwayat' && (
+            <HistoryView
+              items={history}
+              onReuseUrl={handleReuseUrl}
+              onRemoveItem={handleRemoveHistory}
+              onClearAll={handleClearHistory}
+              onStartDownloading={() => handleNavigate('pengunduh')}
+            />
+          )}
+        </main>
+      </PullToRefresh>
 
       {/* Footer extends behind fixed BottomNav so zero empty gap remains underneath */}
       <footer className="border-t border-slate-200 bg-white pb-[calc(4rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-[#0B0F17]">
@@ -152,6 +207,13 @@ export default function App() {
         activeDoc={activeInfoDoc}
         onSelectDoc={setActiveInfoDoc}
         onClose={() => setActiveInfoDoc(null)}
+      />
+
+      <ExitConfirmModal
+        open={showExitModal}
+        isNative={isNative}
+        onCancel={() => setShowExitModal(false)}
+        onConfirm={handleConfirmExit}
       />
     </div>
   );

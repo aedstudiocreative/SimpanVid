@@ -5,6 +5,8 @@ const root = process.cwd();
 const androidDir = path.join(root, 'android');
 const pkgPath = path.join('com', 'aedstudiocreative', 'simpanvid');
 const javaDestDir = path.join(androidDir, 'app', 'src', 'main', 'java', pkgPath);
+const resDir = path.join(androidDir, 'app', 'src', 'main', 'res');
+const assetsDir = path.join(root, 'native-android', 'assets');
 
 const YOUTUBEDL_VERSION = '0.18.1';
 
@@ -24,7 +26,65 @@ fs.copyFileSync(
 );
 console.log('[patch-android] Plugin Java & MainActivity berhasil disalin.');
 
-// 2. Ensure minSdkVersion >= 24 in android/variables.gradle
+// 2. Copy custom app icons (mipmap-*) & splash screen
+const mipmaps = ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi'];
+for (const dir of mipmaps) {
+  const srcDir = path.join(assetsDir, dir);
+  const dstDir = path.join(resDir, dir);
+  if (fs.existsSync(srcDir)) {
+    fs.mkdirSync(dstDir, { recursive: true });
+    for (const file of fs.readdirSync(srcDir)) {
+      fs.copyFileSync(path.join(srcDir, file), path.join(dstDir, file));
+    }
+  }
+}
+
+// Update adaptive icon background color to #0B0F17
+const icBgPath = path.join(resDir, 'values', 'ic_launcher_background.xml');
+fs.mkdirSync(path.dirname(icBgPath), { recursive: true });
+fs.writeFileSync(
+  icBgPath,
+  `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0B0F17</color>\n</resources>\n`,
+  'utf8',
+);
+
+// Replace splash screens across drawable* folders with our custom splash.jpg
+const splashSrc = path.join(assetsDir, 'splash.jpg');
+if (fs.existsSync(splashSrc)) {
+  for (const entry of fs.readdirSync(resDir)) {
+    if (entry === 'drawable' || entry.startsWith('drawable-')) {
+      const oldSplash = path.join(resDir, entry, 'splash.png');
+      if (fs.existsSync(oldSplash)) {
+        fs.unlinkSync(oldSplash);
+      }
+      const oldSplashJpg = path.join(resDir, entry, 'splash.jpg');
+      if (entry === 'drawable') {
+        fs.copyFileSync(splashSrc, oldSplashJpg);
+      } else if (fs.existsSync(oldSplashJpg)) {
+        fs.unlinkSync(oldSplashJpg);
+      }
+    }
+  }
+  const drawableDir = path.join(resDir, 'drawable');
+  fs.mkdirSync(drawableDir, { recursive: true });
+  fs.copyFileSync(splashSrc, path.join(drawableDir, 'splash.jpg'));
+  console.log('[patch-android] Icon & Splash screen kustom berhasil diterapkan.');
+}
+
+// Set dark splash background in colors.xml / styles.xml if present
+const stylesPath = path.join(resDir, 'values', 'styles.xml');
+if (fs.existsSync(stylesPath)) {
+  let styles = fs.readFileSync(stylesPath, 'utf8');
+  if (!styles.includes('android:windowBackground') && styles.includes('AppTheme.NoActionBarLaunch')) {
+    styles = styles.replace(
+      /(<style\s+name="AppTheme\.NoActionBarLaunch"[^>]*>)/,
+      `$1\n        <item name="android:windowBackground">@drawable/splash</item>`,
+    );
+  }
+  fs.writeFileSync(stylesPath, styles, 'utf8');
+}
+
+// 3. Ensure minSdkVersion >= 24 in android/variables.gradle
 const variablesPath = path.join(androidDir, 'variables.gradle');
 if (fs.existsSync(variablesPath)) {
   let vars = fs.readFileSync(variablesPath, 'utf8');
@@ -36,7 +96,7 @@ if (fs.existsSync(variablesPath)) {
   console.log('[patch-android] variables.gradle diperbarui (minSdkVersion >= 24).');
 }
 
-// 3. Patch android/app/build.gradle for youtubedl-android + ffmpeg + legacy jniLibs packaging
+// 4. Patch android/app/build.gradle for youtubedl-android + ffmpeg + legacy jniLibs packaging
 const appGradlePath = path.join(androidDir, 'app', 'build.gradle');
 if (!fs.existsSync(appGradlePath)) {
   throw new Error('android/app/build.gradle tidak ditemukan.');
@@ -68,7 +128,7 @@ if (!gradle.includes(depMarker)) {
 fs.writeFileSync(appGradlePath, gradle, 'utf8');
 console.log('[patch-android] android/app/build.gradle diperbarui dengan youtubedl-android + ffmpeg.');
 
-// 4. Patch AndroidManifest.xml (extractNativeLibs, network state, legacy Downloads write on API <= 28)
+// 5. Patch AndroidManifest.xml (extractNativeLibs, network state, legacy Downloads write on API <= 28)
 const manifestPath = path.join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml');
 if (fs.existsSync(manifestPath)) {
   let manifest = fs.readFileSync(manifestPath, 'utf8');

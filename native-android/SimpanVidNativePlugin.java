@@ -1,20 +1,27 @@
 package com.aedstudiocreative.simpanvid;
 
+import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
+import android.database.Cursor;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.webkit.MimeTypeMap;
+
+import androidx.activity.result.ActivityResult;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.yausername.ffmpeg.FFmpeg;
 import com.yausername.youtubedl_android.YoutubeDL;
@@ -24,10 +31,12 @@ import com.yausername.youtubedl_android.YoutubeDLResponse;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.URI;
 import java.util.ArrayList;
@@ -40,8 +49,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import kotlin.Unit;
@@ -51,6 +62,25 @@ public class SimpanVidNativePlugin extends Plugin {
     private static final ExecutorService EXECUTOR = Executors.newCachedThreadPool();
     private static final Object INIT_LOCK = new Object();
     private static volatile boolean initialized = false;
+
+    private static final ConcurrentHashMap<String, LocalUploadRecord> UPLOADS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Process> ACTIVE_FFMPEG = new ConcurrentHashMap<>();
+
+    private static final class LocalUploadRecord {
+        final String id;
+        final String originalName;
+        final File file;
+        final double duration;
+        final long createdAt;
+
+        LocalUploadRecord(String id, String originalName, File file, double duration) {
+            this.id = id;
+            this.originalName = originalName;
+            this.file = file;
+            this.duration = duration;
+            this.createdAt = System.currentTimeMillis();
+        }
+    }
 
     private static final Set<String> AUDIO_FORMATS = new HashSet<>(
             Arrays.asList("mp3", "m4a", "wav", "flac")
@@ -72,6 +102,10 @@ public class SimpanVidNativePlugin extends Plugin {
             "\\.(mp4|webm|mov|mkv|m4v|avi|mp3|m4a|wav|flac|ogg)(\\?|#|$)",
             Pattern.CASE_INSENSITIVE
     );
+    private static final Pattern DURATION_PATTERN = Pattern.compile("Duration:\\s*(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)");
+    private static final Pattern TIME_PROGRESS_PATTERN = Pattern.compile("time=(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)");
+    private static final Pattern VIDEO_STREAM_PATTERN = Pattern.compile("Stream\\s+#\\d+:\\d+.*Video:\\s*([a-zA-Z0-9_]+).*?(\\d{2,5})x(\\d{2,5})");
+    private static final Pattern AUDIO_STREAM_PATTERN = Pattern.compile("Stream\\s+#\\d+:\\d+.*Audio:\\s*([a-zA-Z0-9_]+)");
 
     private static final Map<String, String> MIME_MAP = new HashMap<>();
     static {
@@ -95,6 +129,40 @@ public class SimpanVidNativePlugin extends Plugin {
             YoutubeDL.getInstance().init(appCtx);
             FFmpeg.getInstance().init(appCtx);
             initialized = true;
+        }
+    }
+
+    private ProcessBuilder createFfmpegProcessBuilder(Context ctx, List<String> args) {
+        Context appCtx = ctx.getApplicationContext();
+        File baseDir = new File(appCtx.getNoBackupFilesDir(), "youtubedl-android");
+        File packagesDir = new File(baseDir, "packages");
+        File binDir = new File(appCtx.getApplicationInfo().nativeLibraryDir);
+        File ffmpegBin = new File(binDir, "libffmpeg.so");
+
+        String ldLibPath = new File(packagesDir, "python/usr/lib").getAbsolutePath()
+                + ":" + new File(packagesDir, "ffmpeg/usr/lib").getAbsolutePath()
+                + ":" + new File(packagesDir, "aria2c/usr/lib").getAbsolutePath();
+
+        List<String> fullCmd = new ArrayList<>();
+        fullCmd.add(ffmpegBin.getAbsolutePath());
+        fullCmd.addAll(args);
+
+        ProcessBuilder pb = new ProcessBuilder(fullCmd);
+        Map<String, String> env = pb.environment();
+        env.put("LD_LIBRARY_PATH", ldLibPath);
+        env.put("TMPDIR", appCtx.getCacheDir().getAbsolutePath());
+        pb.redirectErrorStream(true);
+        return pb;
+    }
+
+    private void cleanupOldUploads() {
+        long cutoff = System.currentTimeMillis() - (30L * 60L * 1000L);
+        for (Map.Entry<String, LocalUploadRecord> entry : UPLOADS.entrySet()) {
+            if (entry.getValue().createdAt < cutoff) {
+                UPLOADS.remove(entry.getKey());
+                //noinspection ResultOfMethodCallIgnored
+                entry.getValue().file.delete();
+            }
         }
     }
 
@@ -178,6 +246,20 @@ public class SimpanVidNativePlugin extends Plugin {
         return base.isEmpty() ? fallback : base;
     }
 
+    private String stripExtension(String filename) {
+        int dot = filename.lastIndexOf('.');
+        return dot > 0 ? filename.substring(0, dot) : filename;
+    }
+
+    private String getExtension(String filename, String fallback) {
+        int dot = filename.lastIndexOf('.');
+        if (dot > 0 && dot < filename.length() - 1) {
+            String ext = filename.substring(dot + 1).replaceAll("[^a-zA-Z0-9]", "").toLowerCase(Locale.ROOT);
+            if (!ext.isEmpty() && ext.length() <= 6) return ext;
+        }
+        return fallback;
+    }
+
     private String friendlyError(String raw, String label) {
         if (raw == null || raw.trim().isEmpty()) {
             return "Gagal memproses tautan dari " + label + ".";
@@ -228,6 +310,24 @@ public class SimpanVidNativePlugin extends Plugin {
             }
         }
         return best;
+    }
+
+    private String queryDisplayName(Context ctx, Uri uri) {
+        String name = null;
+        if ("content".equals(uri.getScheme())) {
+            try (Cursor cursor = ctx.getContentResolver().query(uri, null, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if (idx >= 0) name = cursor.getString(idx);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (name == null || name.trim().isEmpty()) {
+            String last = uri.getLastPathSegment();
+            name = (last != null && !last.trim().isEmpty()) ? last : "media.mp4";
+        }
+        return sanitizeFilename(name, "media.mp4");
     }
 
     private String saveToPublicDownloads(Context ctx, File srcFile, String displayName, String ext) throws Exception {
@@ -313,6 +413,23 @@ public class SimpanVidNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void exitApp(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity != null) {
+            activity.runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    activity.finishAndRemoveTask();
+                } else {
+                    activity.finish();
+                }
+            });
+        }
+        JSObject res = new JSObject();
+        res.put("ok", true);
+        call.resolve(res);
+    }
+
+    @PluginMethod
     public void getVersion(PluginCall call) {
         EXECUTOR.execute(() -> {
             try {
@@ -347,6 +464,341 @@ public class SimpanVidNativePlugin extends Plugin {
                 call.resolve(res);
             } catch (Exception e) {
                 call.reject("Gagal memperbarui mesin yt-dlp: " + (e.getMessage() != null ? e.getMessage() : "periksa koneksi internet."));
+            }
+        });
+    }
+
+    @PluginMethod
+    public void pickAndProbeLocalMedia(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"video/*", "audio/*", "image/gif"});
+        startActivityForResult(call, intent, "handlePickedMedia");
+    }
+
+    @ActivityCallback
+    private void handlePickedMedia(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            call.reject("CANCELLED");
+            return;
+        }
+        final Uri uri = result.getData().getData();
+        EXECUTOR.execute(() -> {
+            try {
+                cleanupOldUploads();
+                Context ctx = getContext();
+                ensureInitialized(ctx);
+
+                String displayName = queryDisplayName(ctx, uri);
+                String ext = getExtension(displayName, "bin");
+                String uploadId = UUID.randomUUID().toString();
+                File uploadsDir = new File(ctx.getCacheDir(), "simpanvid-uploads");
+                if (!uploadsDir.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    uploadsDir.mkdirs();
+                }
+                File tempFile = new File(uploadsDir, uploadId + "." + ext);
+
+                try (InputStream in = ctx.getContentResolver().openInputStream(uri);
+                     OutputStream out = new FileOutputStream(tempFile)) {
+                    if (in == null) throw new Exception("Tidak dapat membaca berkas yang dipilih.");
+                    byte[] buf = new byte[16 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        out.write(buf, 0, n);
+                    }
+                    out.flush();
+                }
+
+                // Probe file metadata using bundled ffmpeg binary
+                double duration = -1;
+                int width = -1;
+                int height = -1;
+                String videoCodec = null;
+                String audioCodec = null;
+                boolean hasVideo = false;
+                boolean hasAudio = false;
+
+                ProcessBuilder pb = createFfmpegProcessBuilder(ctx, Arrays.asList("-hide_banner", "-i", tempFile.getAbsolutePath()));
+                Process proc = pb.start();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        Matcher dm = DURATION_PATTERN.matcher(line);
+                        if (duration < 0 && dm.find()) {
+                            duration = Double.parseDouble(dm.group(1)) * 3600
+                                    + Double.parseDouble(dm.group(2)) * 60
+                                    + Double.parseDouble(dm.group(3));
+                        }
+                        Matcher vm = VIDEO_STREAM_PATTERN.matcher(line);
+                        if (!hasVideo && vm.find()) {
+                            hasVideo = true;
+                            videoCodec = vm.group(1);
+                            try {
+                                width = Integer.parseInt(vm.group(2));
+                                height = Integer.parseInt(vm.group(3));
+                            } catch (NumberFormatException ignored) {
+                            }
+                        }
+                        Matcher am = AUDIO_STREAM_PATTERN.matcher(line);
+                        if (!hasAudio && am.find()) {
+                            hasAudio = true;
+                            audioCodec = am.group(1);
+                        }
+                    }
+                }
+                proc.waitFor();
+
+                UPLOADS.put(uploadId, new LocalUploadRecord(uploadId, displayName, tempFile, duration));
+
+                JSObject res = new JSObject();
+                res.put("uploadId", uploadId);
+                res.put("originalName", displayName);
+                res.put("size", tempFile.length());
+                if (duration > 0) res.put("duration", duration);
+                if (width > 0) res.put("width", width);
+                if (height > 0) res.put("height", height);
+                if (videoCodec != null) res.put("videoCodec", videoCodec);
+                if (audioCodec != null) res.put("audioCodec", audioCodec);
+                res.put("hasVideo", hasVideo);
+                res.put("hasAudio", hasAudio);
+                call.resolve(res);
+            } catch (Exception e) {
+                call.reject("Gagal membaca berkas lokal: " + (e.getMessage() != null ? e.getMessage() : "format tidak didukung."));
+            }
+        });
+    }
+
+    @PluginMethod
+    public void convertLocalFile(PluginCall call) {
+        String uploadId = call.getString("uploadId", "");
+        LocalUploadRecord record = uploadId != null ? UPLOADS.get(uploadId) : null;
+        if (record == null || !record.file.exists()) {
+            call.reject("Berkas sumber tidak ditemukan. Silakan pilih ulang berkasnya.");
+            return;
+        }
+
+        String rawFormat = call.getString("format", "mp4");
+        String format = rawFormat != null ? rawFormat.toLowerCase(Locale.ROOT) : "mp4";
+        if (!ALLOWED_FORMATS.contains(format)) format = "mp4";
+
+        String rawRes = call.getString("resolution", "original");
+        String resolution = rawRes != null ? rawRes : "original";
+        if (!ALLOWED_RESOLUTIONS.contains(resolution)) resolution = "original";
+
+        String rawBitrate = call.getString("audioBitrate", "192k");
+        String audioBitrate = rawBitrate != null ? rawBitrate : "192k";
+        if (!ALLOWED_BITRATES.contains(audioBitrate)) audioBitrate = "192k";
+
+        String rawFps = call.getString("fps", "original");
+        String fps = rawFps != null ? rawFps : "original";
+        if (!ALLOWED_FPS.contains(fps)) fps = "original";
+
+        boolean noAudio = Boolean.TRUE.equals(call.getBoolean("noAudio", false));
+        String rawStart = call.getString("startTime", "");
+        String rawEnd = call.getString("endTime", "");
+        String startTime = rawStart != null ? rawStart.trim() : "";
+        String endTime = rawEnd != null ? rawEnd.trim() : "";
+
+        String rawJobId = call.getString("jobId");
+        final String jobId = (rawJobId != null && !rawJobId.trim().isEmpty())
+                ? rawJobId.trim()
+                : UUID.randomUUID().toString();
+        final String baseTitle = sanitizeFilename(stripExtension(record.originalName), "simpanvid");
+        final String finalFormat = format;
+        final String finalRes = resolution;
+        final String finalBitrate = audioBitrate;
+        final String finalFps = fps;
+        final boolean isAudioOnly = AUDIO_FORMATS.contains(finalFormat);
+
+        JSObject started = new JSObject();
+        started.put("jobId", jobId);
+        started.put("title", baseTitle);
+        call.resolve(started);
+
+        EXECUTOR.execute(() -> {
+            File jobsDir = new File(getContext().getCacheDir(), "simpanvid-jobs");
+            if (!jobsDir.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                jobsDir.mkdirs();
+            }
+            File outFile = new File(jobsDir, jobId + "." + finalFormat);
+
+            try {
+                Context ctx = getContext();
+                ensureInitialized(ctx);
+                emitProgress(jobId, "converting", 5, "Memulai konversi offline di HP...", null, 0, null);
+
+                List<String> args = new ArrayList<>();
+                args.add("-y");
+                args.add("-hide_banner");
+
+                int startSec = parseTimeSeconds(startTime);
+                int endSec = parseTimeSeconds(endTime);
+                double effectiveDuration = record.duration;
+
+                if (startSec >= 0) {
+                    args.add("-ss");
+                    args.add(startTime);
+                    if (endSec > startSec) {
+                        effectiveDuration = endSec - startSec;
+                    } else if (record.duration > startSec) {
+                        effectiveDuration = Math.max(0.5, record.duration - startSec);
+                    }
+                }
+
+                args.add("-i");
+                args.add(record.file.getAbsolutePath());
+
+                if (endSec >= 0) {
+                    if (startSec >= 0 && endSec > startSec) {
+                        args.add("-t");
+                        args.add(String.valueOf(endSec - startSec));
+                    } else {
+                        args.add("-to");
+                        args.add(endTime);
+                        if (endSec > 0) effectiveDuration = endSec;
+                    }
+                }
+
+                if (isAudioOnly) {
+                    args.add("-vn");
+                    switch (finalFormat) {
+                        case "mp3":
+                            args.add("-c:a"); args.add("libmp3lame");
+                            args.add("-b:a"); args.add(finalBitrate);
+                            break;
+                        case "m4a":
+                            args.add("-c:a"); args.add("aac");
+                            args.add("-b:a"); args.add(finalBitrate);
+                            break;
+                        case "wav":
+                            args.add("-c:a"); args.add("pcm_s16le");
+                            break;
+                        case "flac":
+                            args.add("-c:a"); args.add("flac");
+                            break;
+                    }
+                } else if ("gif".equals(finalFormat)) {
+                    int h = !"original".equals(finalRes) ? Math.min(Integer.parseInt(finalRes), 720) : 480;
+                    int gifFps = !"original".equals(finalFps) ? Math.min(Integer.parseInt(finalFps), 24) : 12;
+                    args.add("-an");
+                    args.add("-vf");
+                    args.add("fps=" + gifFps + ",scale=-2:'min(" + h + ",ih)':flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse");
+                } else {
+                    List<String> filters = new ArrayList<>();
+                    if (!"original".equals(finalRes)) {
+                        filters.add("scale=-2:" + finalRes + ":flags=lanczos");
+                    }
+                    if (!"original".equals(finalFps)) {
+                        filters.add("fps=" + finalFps);
+                    }
+                    if (!filters.isEmpty()) {
+                        args.add("-vf");
+                        args.add(String.join(",", filters));
+                    }
+                    if ("webm".equals(finalFormat)) {
+                        args.add("-c:v"); args.add("libvpx-vp9");
+                        args.add("-crf"); args.add("32");
+                        args.add("-b:v"); args.add("0");
+                        args.add("-deadline"); args.add("realtime");
+                        args.add("-cpu-used"); args.add("6");
+                        if (noAudio) {
+                            args.add("-an");
+                        } else {
+                            args.add("-c:a"); args.add("libopus");
+                            args.add("-b:a"); args.add(finalBitrate);
+                        }
+                    } else if ("avi".equals(finalFormat)) {
+                        args.add("-c:v"); args.add("mpeg4");
+                        args.add("-q:v"); args.add("4");
+                        if (noAudio) {
+                            args.add("-an");
+                        } else {
+                            args.add("-c:a"); args.add("libmp3lame");
+                            args.add("-b:a"); args.add(finalBitrate);
+                        }
+                    } else {
+                        args.add("-c:v"); args.add("libx264");
+                        args.add("-preset"); args.add("veryfast");
+                        args.add("-crf"); args.add("23");
+                        args.add("-pix_fmt"); args.add("yuv420p");
+                        if ("mp4".equals(finalFormat) || "mov".equals(finalFormat)) {
+                            args.add("-movflags"); args.add("+faststart");
+                        }
+                        if (noAudio) {
+                            args.add("-an");
+                        } else {
+                            args.add("-c:a"); args.add("aac");
+                            args.add("-b:a"); args.add(finalBitrate);
+                        }
+                    }
+                }
+                args.add(outFile.getAbsolutePath());
+
+                Process proc = createFfmpegProcessBuilder(ctx, args).start();
+                ACTIVE_FFMPEG.put(jobId, proc);
+
+                String lastLine = "";
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        if (!line.trim().isEmpty()) lastLine = line.trim();
+                        if (effectiveDuration > 0) {
+                            Matcher tm = TIME_PROGRESS_PATTERN.matcher(line);
+                            if (tm.find()) {
+                                double curSec = Double.parseDouble(tm.group(1)) * 3600
+                                        + Double.parseDouble(tm.group(2)) * 60
+                                        + Double.parseDouble(tm.group(3));
+                                int pct = (int) Math.min(95, Math.max(8, Math.round((curSec / effectiveDuration) * 100.0)));
+                                emitProgress(jobId, "converting", pct, "Mengonversi ke " + finalFormat.toUpperCase(Locale.ROOT) + "...", null, 0, null);
+                            }
+                        }
+                    }
+                }
+
+                int exitCode = proc.waitFor();
+                boolean wasCancelled = (ACTIVE_FFMPEG.remove(jobId) == null);
+
+                if (wasCancelled) {
+                    emitProgress(jobId, "error", 0, "Dibatalkan.", null, 0, "Konversi dibatalkan.");
+                    return;
+                }
+
+                if (exitCode != 0 || !outFile.exists()) {
+                    throw new Exception(lastLine.isEmpty() ? "Konversi ffmpeg gagal (kode " + exitCode + ")." : lastLine);
+                }
+
+                String suffix = (!isAudioOnly && !"original".equals(finalRes)) ? "_" + finalRes + "p" : "";
+                String desiredName = baseTitle + suffix + "." + finalFormat;
+                String savedName = saveToPublicDownloads(ctx, outFile, desiredName, finalFormat);
+                long fileSize = outFile.length();
+
+                emitProgress(
+                        jobId,
+                        "completed",
+                        100,
+                        "Hasil konversi tersimpan di Downloads/SimpanVid.",
+                        savedName,
+                        fileSize,
+                        null
+                );
+            } catch (Exception e) {
+                emitProgress(
+                        jobId,
+                        "error",
+                        0,
+                        "Konversi gagal.",
+                        null,
+                        0,
+                        e.getMessage() != null ? e.getMessage() : "Gagal mengonversi berkas."
+                );
+            } finally {
+                ACTIVE_FFMPEG.remove(jobId);
+                //noinspection ResultOfMethodCallIgnored
+                outFile.delete();
             }
         });
     }
@@ -421,7 +873,7 @@ public class SimpanVidNativePlugin extends Plugin {
                 result.put("directDownloadAvailable", true);
                 result.put("extractionMode", "yt-dlp");
                 result.put("ytdlpInstalled", true);
-                result.put("note", "Siap diunduh langsung di HP tanpa server dan tanpa cookies.");
+                result.put("note", "Siap disedot langsung di HP tanpa server & tanpa cookies.");
                 call.resolve(result);
             } catch (Exception e) {
                 call.reject(friendlyError(e.getMessage(), label));
@@ -472,7 +924,6 @@ public class SimpanVidNativePlugin extends Plugin {
         final String platform = detectPlatform(validUrl);
         final String label = platformLabel(platform);
 
-        // Resolve immediately with jobId so UI shows live progress events
         JSObject started = new JSObject();
         started.put("jobId", jobId);
         started.put("title", title);
@@ -621,6 +1072,10 @@ public class SimpanVidNativePlugin extends Plugin {
             try {
                 YoutubeDL.getInstance().destroyProcessById(jobId);
             } catch (Exception ignored) {
+            }
+            Process ff = ACTIVE_FFMPEG.remove(jobId);
+            if (ff != null) {
+                ff.destroyForcibly();
             }
         }
         JSObject res = new JSObject();

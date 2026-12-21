@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Loader2,
   Music,
+  Shuffle,
   SlidersHorizontal,
   Upload,
   X,
@@ -42,8 +43,43 @@ import type {
 import { MediaThumbnail } from './MediaThumbnail';
 import { PlatformIcon } from './PlatformIcon';
 
+const HERO_VARIANTS: Array<{ title: string; subtitle: string }> = [
+  {
+    title: 'Sedot Video 4K Tanpa Drama, Nol Iklan.',
+    subtitle:
+      'Tempel link dari YouTube, TikTok, IG, sampai X — langsung mendarat jadi MP4 bening 4K atau MP3 jernih tanpa pop-up nyebelin.',
+  },
+  {
+    title: 'Klip & MP3 Favorit? Gas, Sekali Tap!',
+    subtitle:
+      'Simpan video sosmed favoritmu dengan cepat tanpa watermark tambahan, bebas iklan, dan siap diputar kapan pun offline.',
+  },
+  {
+    title: 'Link Masuk, Video Kinclong Langsung Beres.',
+    subtitle:
+      'Unduh santai dari berbagai platform hingga resolusi 4K (2160p) atau ubah instan ke MP3, M4A, WAV, sampai GIF.',
+  },
+  {
+    title: 'Unduh Santai Tanpa Ribet, Kualitas Sultan 4K.',
+    subtitle:
+      'Cocok buat simpan reels, podcast, sampai musik favorit. Cepat, bersih, dan langsung tersimpan rapi di perangkatmu.',
+  },
+  {
+    title: 'Anti Lemot, Anti Pop-Up — Simpan Aja di Sini.',
+    subtitle:
+      'Cukup tempel tautan publik, pilih format yang kamu mau, dan biarkan SimpanVid merapikan sisanya dalam sekejap.',
+  },
+  {
+    title: 'Simpan Cepat, Nonton Hemat, Nol Gangguan.',
+    subtitle:
+      'Arsip video 4K dan ekstrak audio MP3 tanpa aplikasi ribet atau iklan selingan. Tinggal tempel, pilih, beres.',
+  },
+];
+
 interface SingleDownloaderProps {
   initialUrl?: string;
+  titleVariant?: number;
+  onShuffleTitle?: () => void;
   onConsumeInitialUrl?: () => void;
   onSwitchToConverter: () => void;
   onRecordHistory: (item: Omit<HistoryItem, 'id' | 'timestamp'>) => void;
@@ -51,10 +87,13 @@ interface SingleDownloaderProps {
 
 export function SingleDownloader({
   initialUrl,
+  titleVariant = 0,
+  onShuffleTitle,
   onConsumeInitialUrl,
   onSwitchToConverter,
   onRecordHistory,
 }: SingleDownloaderProps) {
+  const activeHero = HERO_VARIANTS[Math.abs(titleVariant) % HERO_VARIANTS.length];
   const [url, setUrl] = useState('');
   const [inspecting, setInspecting] = useState(false);
   const [inspectError, setInspectError] = useState<string | null>(null);
@@ -443,11 +482,11 @@ export function SingleDownloader({
     <section className="mx-auto max-w-4xl px-4 pt-12 pb-10 sm:px-6 lg:pt-16">
       {/* Focused Hero */}
       <div className="mx-auto max-w-2xl text-center">
-        <h1 className="headline-balance text-[clamp(2rem,4.5vw,3.25rem)] font-bold leading-[1.12] tracking-[-0.025em] text-slate-900 dark:text-white">
-          Unduh video media sosial hingga 4K, tanpa iklan.
+        <h1 className="headline-balance text-[clamp(2rem,4.6vw,3.35rem)] font-bold leading-[1.1] tracking-[-0.03em] text-slate-900 dark:text-white">
+          {activeHero.title}
         </h1>
         <p className="mt-4 text-[15px] leading-relaxed text-slate-600 sm:text-base dark:text-slate-400">
-          Tempel tautan dari YouTube, TikTok, Instagram, X, atau tautan video langsung. Simpan dalam format MP4 hingga 4K maupun ekstrak langsung sebagai MP3.
+          {activeHero.subtitle}
         </p>
       </div>
 
@@ -518,13 +557,26 @@ export function SingleDownloader({
       </form>
 
       {/* Quiet metadata hint */}
-      <p className="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
-        Mendukung resolusi hingga 4K (2160p)
-        <span aria-hidden="true" className="mx-2">·</span>
-        Tanpa pop-up iklan
-        <span aria-hidden="true" className="mx-2">·</span>
-        Tanpa tanda air tambahan
-      </p>
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-xs text-slate-500 dark:text-slate-400">
+        <span>Resolusi hingga 4K (2160p)</span>
+        <span aria-hidden="true">·</span>
+        <span>Bebas pop-up iklan</span>
+        <span aria-hidden="true">·</span>
+        <span>Tanpa watermark</span>
+        {onShuffleTitle && (
+          <>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={onShuffleTitle}
+              className="inline-flex items-center gap-1 font-medium text-slate-600 transition-colors hover:text-[#0B5FFF] dark:text-slate-300 dark:hover:text-blue-400"
+            >
+              <Shuffle className="h-3 w-3" />
+              <span>Acak judul</span>
+            </button>
+          </>
+        )}
+      </div>
 
       {/* Inspection Error */}
       {inspectError && (

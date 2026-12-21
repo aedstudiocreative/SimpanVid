@@ -18,9 +18,14 @@ import {
   formatDuration,
   formatResolutionLabel,
 } from '../lib/constants';
-import { apiUrl, getApiBaseUrl } from '../lib/api';
+import { apiUrl } from '../lib/api';
 import { downloadJobFile } from '../lib/download';
-import { isNativeAndroidEngine } from '../lib/nativeEngine';
+import {
+  isNativeAndroidEngine,
+  nativeCancelDownload,
+  nativeConvertLocalFile,
+  nativePickAndProbeLocalMedia,
+} from '../lib/nativeEngine';
 import type {
   AudioBitrateOption,
   FpsOption,
@@ -38,7 +43,9 @@ interface FormatConverterProps {
 export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pollRef = useRef<number | null>(null);
+  const nativeDisposeRef = useRef<(() => void) | null>(null);
   const recordedIdRef = useRef<string | null>(null);
+  const isNative = isNativeAndroidEngine();
 
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -55,6 +62,7 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
 
   const [converting, setConverting] = useState(false);
   const [savingFile, setSavingFile] = useState(false);
+  const [savedNative, setSavedNative] = useState(false);
   const [job, setJob] = useState<JobStatus | null>(null);
   const [convertError, setConvertError] = useState<string | null>(null);
 
@@ -63,13 +71,39 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
   useEffect(() => {
     return () => {
       if (pollRef.current !== null) window.clearInterval(pollRef.current);
+      if (nativeDisposeRef.current) {
+        nativeDisposeRef.current();
+        nativeDisposeRef.current = null;
+      }
     };
   }, []);
+
+  async function handleNativePick() {
+    setUploadError(null);
+    setConvertError(null);
+    setJob(null);
+    setSavedNative(false);
+    setUploading(true);
+    try {
+      const info = await nativePickAndProbeLocalMedia();
+      if (!info) return; // User cancelled system file picker
+      setUploadInfo(info);
+      setFormat(!info.hasVideo && info.hasAudio ? 'mp3' : 'mp4');
+      setResolution('original');
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : 'Gagal membaca berkas dari perangkat.',
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function handleFileSelected(file: File) {
     setUploadError(null);
     setConvertError(null);
     setJob(null);
+    setSavedNative(false);
     setUploading(true);
 
     try {
@@ -106,6 +140,10 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
   function onDrop(e: React.DragEvent) {
     e.preventDefault();
     setDragging(false);
+    if (isNative) {
+      void handleNativePick();
+      return;
+    }
     const file = e.dataTransfer.files?.[0];
     if (file) void handleFileSelected(file);
   }
@@ -115,9 +153,14 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
       window.clearInterval(pollRef.current);
       pollRef.current = null;
     }
+    if (nativeDisposeRef.current) {
+      nativeDisposeRef.current();
+      nativeDisposeRef.current = null;
+    }
     setUploadInfo(null);
     setUploadError(null);
     setConvertError(null);
+    setSavedNative(false);
     setJob(null);
     setStartTime('');
     setEndTime('');
@@ -129,7 +172,77 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
     if (!uploadInfo) return;
     setConverting(true);
     setConvertError(null);
+    setSavedNative(false);
     setJob(null);
+
+    if (isNative) {
+      if (nativeDisposeRef.current) {
+        nativeDisposeRef.current();
+        nativeDisposeRef.current = null;
+      }
+      try {
+        const { jobId, title, dispose } = await nativeConvertLocalFile(
+          {
+            uploadId: uploadInfo.uploadId,
+            format,
+            resolution,
+            audioBitrate,
+            fps,
+            noAudio,
+            startTime: startTime.trim() || undefined,
+            endTime: endTime.trim() || undefined,
+          },
+          (event) => {
+            setJob({
+              id: event.jobId,
+              state: event.state,
+              progress: event.progress,
+              message: event.message,
+              title: uploadInfo.originalName,
+              format,
+              resolution,
+              outputFilename: event.outputFilename,
+              outputSize: event.outputSize,
+              error: event.error,
+            });
+            if (event.state === 'completed') {
+              setConverting(false);
+              setSavedNative(true);
+              if (recordedIdRef.current !== event.jobId) {
+                recordedIdRef.current = event.jobId;
+                onRecordHistory({
+                  source: 'konverter',
+                  platformLabel: 'Konverter Offline',
+                  title: uploadInfo.originalName,
+                  format,
+                  resolution: formatResolutionLabel(resolution, format),
+                  outputSize: event.outputSize,
+                });
+              }
+            } else if (event.state === 'error') {
+              setConverting(false);
+              setConvertError(event.error || 'Konversi gagal diproses.');
+            }
+          },
+        );
+        nativeDisposeRef.current = dispose;
+        setJob({
+          id: jobId,
+          state: 'converting',
+          progress: 5,
+          message: 'Menyiapkan ffmpeg bawaan di HP...',
+          title: title || uploadInfo.originalName,
+          format,
+          resolution,
+        });
+      } catch (err) {
+        setConverting(false);
+        setConvertError(
+          err instanceof Error ? err.message : 'Gagal memulai konversi offline.',
+        );
+      }
+      return;
+    }
 
     try {
       const res = await fetch(apiUrl('/api/convert'), {
@@ -215,14 +328,14 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
         </p>
       </div>
 
-      {isNativeAndroidEngine() && !getApiBaseUrl() && (
+      {isNative && (
         <div
           role="status"
-          className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs leading-relaxed text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
+          className="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs leading-relaxed text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            Di mode APK tanpa server, konversi langsung dari tautan (MP4, WebM, MKV, MP3, M4A, WAV, FLAC, GIF) sudah berjalan otomatis di perangkat pada tab <strong>Pengunduh</strong> dan <strong>Unduh Batch</strong>. Konversi unggahan berkas lokal di tab ini hanya tersedia saat terhubung ke server web backend.
+            Mode offline aktif — konversi berkas berjalan langsung di HP memakai <strong>ffmpeg</strong> bawaan APK tanpa server dan tanpa kuota internet. Hasil otomatis tersimpan di <strong>Downloads/SimpanVid</strong>.
           </p>
         </div>
       )}
@@ -242,13 +355,15 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
               : 'border-slate-300 bg-white hover:border-slate-400 dark:border-slate-700 dark:bg-[#111827] dark:hover:border-slate-600'
           }`}
         >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="video/*,audio/*,.mkv,.avi,.mov,.webm,.flac,.m4a,.mp4,.mp3,.wav,.gif"
-            onChange={onInputChange}
-            className="hidden"
-          />
+          {!isNative && (
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="video/*,audio/*,.mkv,.avi,.mov,.webm,.flac,.m4a,.mp4,.mp3,.wav,.gif"
+              onChange={onInputChange}
+              className="hidden"
+            />
+          )}
 
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
             {uploading ? (
@@ -259,17 +374,29 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
           </div>
 
           <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
-            {uploading ? 'Menganalisis berkas media...' : 'Seret & letakkan berkas di sini'}
+            {uploading
+              ? 'Menganalisis berkas media...'
+              : isNative
+                ? 'Pilih video atau audio dari HP'
+                : 'Seret & letakkan berkas di sini'}
           </h2>
           <p className="mt-1.5 max-w-md text-xs text-slate-500 dark:text-slate-400">
-            Mendukung MP4, WebM, MKV, MOV, AVI, MP3, M4A, WAV, FLAC, dan GIF hingga 150 MB. Berkas sementara dihapus otomatis setelah 30 menit.
+            {isNative
+              ? 'Mendukung MP4, WebM, MKV, MOV, AVI, MP3, M4A, WAV, FLAC, dan GIF. Semua diproses langsung di perangkat Anda.'
+              : 'Mendukung MP4, WebM, MKV, MOV, AVI, MP3, M4A, WAV, FLAC, dan GIF hingga 150 MB. Berkas sementara dihapus otomatis setelah 30 menit.'}
           </p>
 
           <button
             type="button"
             disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
-            className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg bg-[#0B5FFF] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#094DD4] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+            onClick={() => {
+              if (isNative) {
+                void handleNativePick();
+              } else {
+                fileInputRef.current?.click();
+              }
+            }}
+            className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#0B5FFF] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#094DD4] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
           >
             <span>Pilih Berkas dari Perangkat</span>
           </button>
@@ -535,12 +662,26 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
                 />
               </div>
 
+              {isNative && job.state === 'converting' && (
+                <div className="mt-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => void nativeCancelDownload(job.id)}
+                    className="inline-flex h-8 items-center rounded-md border border-slate-200 px-3 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-red-600 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-red-400"
+                  >
+                    Batalkan Konversi
+                  </button>
+                </div>
+              )}
+
               {job.state === 'completed' && (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                     <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                      Konversi selesai
+                      {savedNative
+                        ? 'Tersimpan di Downloads/SimpanVid'
+                        : 'Konversi selesai'}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono">{job.outputFilename}</span>
@@ -562,29 +703,33 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={savingFile}
-                    onClick={async () => {
-                      setSavingFile(true);
-                      setConvertError(null);
-                      try {
-                        await downloadJobFile(job.id, job.outputFilename);
-                      } catch (err) {
-                        setConvertError(err instanceof Error ? err.message : 'Gagal menyimpan berkas.');
-                      } finally {
-                        setSavingFile(false);
-                      }
-                    }}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60 whitespace-nowrap"
-                  >
-                    {savingFile ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Download className="h-3.5 w-3.5" />
-                    )}
-                    <span>{savingFile ? 'Menyiapkan...' : 'Unduh Hasil'}</span>
-                  </button>
+                  {!savedNative && (
+                    <button
+                      type="button"
+                      disabled={savingFile}
+                      onClick={async () => {
+                        setSavingFile(true);
+                        setConvertError(null);
+                        try {
+                          await downloadJobFile(job.id, job.outputFilename);
+                        } catch (err) {
+                          setConvertError(
+                            err instanceof Error ? err.message : 'Gagal menyimpan berkas.',
+                          );
+                        } finally {
+                          setSavingFile(false);
+                        }
+                      }}
+                      className="inline-flex h-9 items-center gap-2 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60 whitespace-nowrap"
+                    >
+                      {savingFile ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" />
+                      )}
+                      <span>{savingFile ? 'Menyiapkan...' : 'Unduh Hasil'}</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
