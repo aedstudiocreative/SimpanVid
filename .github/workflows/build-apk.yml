@@ -49,7 +49,20 @@ jobs:
 
       - name: Build Debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon \
+            -Dorg.gradle.jvmargs="-Xmx3072m -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.internal.http.connectionTimeout=120000 \
+            -Dorg.gradle.internal.http.socketTimeout=180000 \
+            -Dorg.gradle.internal.repository.max.tentatives=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            2>&1 | tee gradle-build.log || (
+              echo "===== RINGKASAN ERROR GRADLE ====="
+              grep -n -C 6 -E "FAILURE:|What went wrong:|Could not|ERROR:|error:|Exception" gradle-build.log | tail -n 80
+              exit 1
+            )
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
