@@ -1,0 +1,10 @@
+{
+  "name": "SimpanVid",
+  "short_name": "SimpanVid",
+  "description": "Unduh video media sosial hingga 4K, konversi format, dan unduh MP3 tanpa iklan.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0F17",
+  "theme_color": "#0B5FFF",
+  "orientation": "portrait"
+}
