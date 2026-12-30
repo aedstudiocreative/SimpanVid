@@ -594,6 +594,14 @@ function getYtdlpBaseArgs(cookiesPath?: string): string[] {
     'ejs:github',
     '--no-playlist',
     '--no-warnings',
+    '--socket-timeout',
+    '15',
+    '--concurrent-fragments',
+    '4',
+    '--buffer-size',
+    '16K',
+    '--http-chunk-size',
+    '10M',
     ...(cookiesPath ? ['--cookies', cookiesPath] : []),
   ];
 }
@@ -941,7 +949,7 @@ export async function runFfmpegJob(opts: ConvertOptions): Promise<void> {
     effectiveDuration = Math.max(0.5, probe.duration - startSec);
   }
 
-  const args: string[] = ['-y', '-hide_banner'];
+  const args: string[] = ['-y', '-hide_banner', '-threads', '0'];
 
   const cleanStart = validateTimeOffset(opts.startTime);
   const cleanEnd = validateTimeOffset(opts.endTime);
@@ -960,6 +968,15 @@ export async function runFfmpegJob(opts: ConvertOptions): Promise<void> {
   }
 
   const isAudioOnly = AUDIO_FORMATS.has(opts.format);
+  const srcVCodec = (probe.videoCodec || '').toLowerCase();
+  const srcACodec = (probe.audioCodec || '').toLowerCase();
+  const canStreamCopyVideo =
+    opts.resolution === 'original' &&
+    opts.fps === 'original' &&
+    (opts.format === 'mp4' || opts.format === 'mkv' || opts.format === 'mov') &&
+    (srcVCodec === 'h264' || srcVCodec === 'avc1');
+  const canStreamCopyAac = srcACodec === 'aac' || srcACodec === 'mp4a';
+
   if (isAudioOnly) {
     args.push('-vn');
     switch (opts.format) {
@@ -967,7 +984,11 @@ export async function runFfmpegJob(opts: ConvertOptions): Promise<void> {
         args.push('-c:a', 'libmp3lame', '-b:a', opts.audioBitrate);
         break;
       case 'm4a':
-        args.push('-c:a', 'aac', '-b:a', opts.audioBitrate);
+        if (canStreamCopyAac && !cleanStart && !cleanEnd) {
+          args.push('-c:a', 'copy');
+        } else {
+          args.push('-c:a', 'aac', '-b:a', opts.audioBitrate);
+        }
         break;
       case 'wav':
         args.push('-c:a', 'pcm_s16le');
@@ -982,7 +1003,7 @@ export async function runFfmpegJob(opts: ConvertOptions): Promise<void> {
     args.push(
       '-an',
       '-vf',
-      `fps=${gifFps},scale=-2:'min(${height},ih)':flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse`,
+      `fps=${gifFps},scale=-2:'min(${height},ih)':flags=bicubic,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse`,
     );
   } else {
     // Video formats: mp4, webm, mkv, mov, avi
@@ -990,7 +1011,7 @@ export async function runFfmpegJob(opts: ConvertOptions): Promise<void> {
     if (opts.resolution !== 'original') {
       const targetH = Number(opts.resolution);
       // Force even dimensions for H.264/VP9 compatibility
-      filters.push(`scale=-2:${targetH}:flags=lanczos`);
+      filters.push(`scale=-2:${targetH}:flags=bicubic`);
     }
     if (opts.fps !== 'original') {
       filters.push(`fps=${opts.fps}`);
@@ -1000,20 +1021,43 @@ export async function runFfmpegJob(opts: ConvertOptions): Promise<void> {
     }
 
     if (opts.format === 'webm') {
-      args.push('-c:v', 'libvpx-vp9', '-crf', '30', '-b:v', '0', '-deadline', 'realtime', '-cpu-used', '4');
+      args.push(
+        '-c:v',
+        'libvpx-vp9',
+        '-crf',
+        '30',
+        '-b:v',
+        '0',
+        '-deadline',
+        'realtime',
+        '-cpu-used',
+        '5',
+        '-row-mt',
+        '1',
+      );
       if (opts.noAudio) args.push('-an');
       else args.push('-c:a', 'libopus', '-b:a', opts.audioBitrate);
     } else if (opts.format === 'avi') {
       args.push('-c:v', 'mpeg4', '-q:v', '4');
       if (opts.noAudio) args.push('-an');
       else args.push('-c:a', 'libmp3lame', '-b:a', opts.audioBitrate);
-    } else {
-      // mp4, mkv, mov
-      args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p');
+    } else if (canStreamCopyVideo) {
+      // Fast remux/mute/trim without costly re-encoding when source is already H.264
+      args.push('-c:v', 'copy');
       if (opts.format === 'mp4' || opts.format === 'mov') {
         args.push('-movflags', '+faststart');
       }
       if (opts.noAudio) args.push('-an');
+      else if (canStreamCopyAac) args.push('-c:a', 'copy');
+      else args.push('-c:a', 'aac', '-b:a', opts.audioBitrate);
+    } else {
+      // mp4, mkv, mov (fast H.264 re-encode)
+      args.push('-c:v', 'libx264', '-preset', 'superfast', '-crf', '22', '-pix_fmt', 'yuv420p');
+      if (opts.format === 'mp4' || opts.format === 'mov') {
+        args.push('-movflags', '+faststart');
+      }
+      if (opts.noAudio) args.push('-an');
+      else if (canStreamCopyAac) args.push('-c:a', 'copy');
       else args.push('-c:a', 'aac', '-b:a', opts.audioBitrate);
     }
   }

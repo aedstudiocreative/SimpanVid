@@ -65,19 +65,25 @@ public class SimpanVidNativePlugin extends Plugin {
 
     private static final ConcurrentHashMap<String, LocalUploadRecord> UPLOADS = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, Process> ACTIVE_FFMPEG = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Long> LAST_PROGRESS_EMIT = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Integer> LAST_PROGRESS_PCT = new ConcurrentHashMap<>();
 
     private static final class LocalUploadRecord {
         final String id;
         final String originalName;
         final File file;
         final double duration;
+        final String videoCodec;
+        final String audioCodec;
         final long createdAt;
 
-        LocalUploadRecord(String id, String originalName, File file, double duration) {
+        LocalUploadRecord(String id, String originalName, File file, double duration, String videoCodec, String audioCodec) {
             this.id = id;
             this.originalName = originalName;
             this.file = file;
             this.duration = duration;
+            this.videoCodec = videoCodec != null ? videoCodec.toLowerCase(Locale.ROOT) : "";
+            this.audioCodec = audioCodec != null ? audioCodec.toLowerCase(Locale.ROOT) : "";
             this.createdAt = System.currentTimeMillis();
         }
     }
@@ -356,7 +362,7 @@ public class SimpanVidNativePlugin extends Plugin {
                 if (out == null) {
                     throw new Exception("Tidak dapat menulis ke folder Downloads.");
                 }
-                byte[] buffer = new byte[16 * 1024];
+                byte[] buffer = new byte[64 * 1024];
                 int read;
                 while ((read = in.read(buffer)) != -1) {
                     out.write(buffer, 0, read);
@@ -388,7 +394,7 @@ public class SimpanVidNativePlugin extends Plugin {
             }
             try (InputStream in = new FileInputStream(srcFile);
                  OutputStream out = new FileOutputStream(dest)) {
-                byte[] buffer = new byte[16 * 1024];
+                byte[] buffer = new byte[64 * 1024];
                 int read;
                 while ((read = in.read(buffer)) != -1) {
                     out.write(buffer, 0, read);
@@ -401,6 +407,20 @@ public class SimpanVidNativePlugin extends Plugin {
     }
 
     private void emitProgress(String jobId, String state, int progress, String message, String outputFilename, long outputSize, String error) {
+        boolean isTerminal = "completed".equals(state) || "error".equals(state);
+        if (!isTerminal) {
+            long now = System.currentTimeMillis();
+            Long prevTime = LAST_PROGRESS_EMIT.get(jobId);
+            Integer prevPct = LAST_PROGRESS_PCT.get(jobId);
+            if (prevTime != null && prevPct != null && (now - prevTime) < 180L && Math.abs(progress - prevPct) < 5) {
+                return;
+            }
+            LAST_PROGRESS_EMIT.put(jobId, now);
+            LAST_PROGRESS_PCT.put(jobId, progress);
+        } else {
+            LAST_PROGRESS_EMIT.remove(jobId);
+            LAST_PROGRESS_PCT.remove(jobId);
+        }
         JSObject payload = new JSObject();
         payload.put("jobId", jobId);
         payload.put("state", state);
@@ -504,7 +524,7 @@ public class SimpanVidNativePlugin extends Plugin {
                 try (InputStream in = ctx.getContentResolver().openInputStream(uri);
                      OutputStream out = new FileOutputStream(tempFile)) {
                     if (in == null) throw new Exception("Tidak dapat membaca berkas yang dipilih.");
-                    byte[] buf = new byte[16 * 1024];
+                    byte[] buf = new byte[64 * 1024];
                     int n;
                     while ((n = in.read(buf)) != -1) {
                         out.write(buf, 0, n);
@@ -551,7 +571,7 @@ public class SimpanVidNativePlugin extends Plugin {
                 }
                 proc.waitFor();
 
-                UPLOADS.put(uploadId, new LocalUploadRecord(uploadId, displayName, tempFile, duration));
+                UPLOADS.put(uploadId, new LocalUploadRecord(uploadId, displayName, tempFile, duration, videoCodec, audioCodec));
 
                 JSObject res = new JSObject();
                 res.put("uploadId", uploadId);
@@ -634,6 +654,8 @@ public class SimpanVidNativePlugin extends Plugin {
                 List<String> args = new ArrayList<>();
                 args.add("-y");
                 args.add("-hide_banner");
+                args.add("-threads");
+                args.add("0");
 
                 int startSec = parseTimeSeconds(startTime);
                 int endSec = parseTimeSeconds(endTime);
@@ -663,6 +685,12 @@ public class SimpanVidNativePlugin extends Plugin {
                     }
                 }
 
+                boolean canStreamCopyVideo = "original".equals(finalRes)
+                        && "original".equals(finalFps)
+                        && ("mp4".equals(finalFormat) || "mkv".equals(finalFormat) || "mov".equals(finalFormat))
+                        && ("h264".equals(record.videoCodec) || "avc1".equals(record.videoCodec));
+                boolean canStreamCopyAac = "aac".equals(record.audioCodec) || "mp4a".equals(record.audioCodec);
+
                 if (isAudioOnly) {
                     args.add("-vn");
                     switch (finalFormat) {
@@ -671,8 +699,12 @@ public class SimpanVidNativePlugin extends Plugin {
                             args.add("-b:a"); args.add(finalBitrate);
                             break;
                         case "m4a":
-                            args.add("-c:a"); args.add("aac");
-                            args.add("-b:a"); args.add(finalBitrate);
+                            if (canStreamCopyAac && startSec < 0 && endSec < 0) {
+                                args.add("-c:a"); args.add("copy");
+                            } else {
+                                args.add("-c:a"); args.add("aac");
+                                args.add("-b:a"); args.add(finalBitrate);
+                            }
                             break;
                         case "wav":
                             args.add("-c:a"); args.add("pcm_s16le");
@@ -686,11 +718,11 @@ public class SimpanVidNativePlugin extends Plugin {
                     int gifFps = !"original".equals(finalFps) ? Math.min(Integer.parseInt(finalFps), 24) : 12;
                     args.add("-an");
                     args.add("-vf");
-                    args.add("fps=" + gifFps + ",scale=-2:'min(" + h + ",ih)':flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse");
+                    args.add("fps=" + gifFps + ",scale=-2:'min(" + h + ",ih)':flags=bicubic,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse");
                 } else {
                     List<String> filters = new ArrayList<>();
                     if (!"original".equals(finalRes)) {
-                        filters.add("scale=-2:" + finalRes + ":flags=lanczos");
+                        filters.add("scale=-2:" + finalRes + ":flags=bicubic");
                     }
                     if (!"original".equals(finalFps)) {
                         filters.add("fps=" + finalFps);
@@ -705,6 +737,7 @@ public class SimpanVidNativePlugin extends Plugin {
                         args.add("-b:v"); args.add("0");
                         args.add("-deadline"); args.add("realtime");
                         args.add("-cpu-used"); args.add("6");
+                        args.add("-row-mt"); args.add("1");
                         if (noAudio) {
                             args.add("-an");
                         } else {
@@ -720,9 +753,22 @@ public class SimpanVidNativePlugin extends Plugin {
                             args.add("-c:a"); args.add("libmp3lame");
                             args.add("-b:a"); args.add(finalBitrate);
                         }
+                    } else if (canStreamCopyVideo) {
+                        args.add("-c:v"); args.add("copy");
+                        if ("mp4".equals(finalFormat) || "mov".equals(finalFormat)) {
+                            args.add("-movflags"); args.add("+faststart");
+                        }
+                        if (noAudio) {
+                            args.add("-an");
+                        } else if (canStreamCopyAac) {
+                            args.add("-c:a"); args.add("copy");
+                        } else {
+                            args.add("-c:a"); args.add("aac");
+                            args.add("-b:a"); args.add(finalBitrate);
+                        }
                     } else {
                         args.add("-c:v"); args.add("libx264");
-                        args.add("-preset"); args.add("veryfast");
+                        args.add("-preset"); args.add("superfast");
                         args.add("-crf"); args.add("23");
                         args.add("-pix_fmt"); args.add("yuv420p");
                         if ("mp4".equals(finalFormat) || "mov".equals(finalFormat)) {
@@ -730,6 +776,8 @@ public class SimpanVidNativePlugin extends Plugin {
                         }
                         if (noAudio) {
                             args.add("-an");
+                        } else if (canStreamCopyAac) {
+                            args.add("-c:a"); args.add("copy");
                         } else {
                             args.add("-c:a"); args.add("aac");
                             args.add("-b:a"); args.add(finalBitrate);
@@ -946,6 +994,12 @@ public class SimpanVidNativePlugin extends Plugin {
                 request.addOption("--no-playlist");
                 request.addOption("--no-warnings");
                 request.addOption("--newline");
+                request.addOption("--socket-timeout", "15");
+                request.addOption("--retries", "3");
+                request.addOption("--fragment-retries", "3");
+                request.addOption("--concurrent-fragments", "4");
+                request.addOption("--buffer-size", "16K");
+                request.addOption("--http-chunk-size", "10M");
                 request.addOption("-o", outputTemplate.getAbsolutePath());
 
                 if (isAudioOnly) {

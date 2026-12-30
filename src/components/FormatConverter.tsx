@@ -310,7 +310,7 @@ export function FormatConverter({ onRecordHistory }: FormatConverterProps) {
         } catch {
           // Keep polling
         }
-      }, 800);
+      }, 450);
     } catch (err) {
       setConverting(false);
       setConvertError(err instanceof Error ? err.message : 'Gagal memulai konversi.');

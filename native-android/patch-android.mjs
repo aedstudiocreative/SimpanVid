@@ -96,12 +96,30 @@ if (fs.existsSync(variablesPath)) {
   console.log('[patch-android] variables.gradle diperbarui (minSdkVersion >= 24).');
 }
 
-// 4. Patch android/app/build.gradle for youtubedl-android + ffmpeg + legacy jniLibs packaging
+// 4. Patch android/app/build.gradle for versioning, youtubedl-android + ffmpeg + legacy jniLibs packaging
 const appGradlePath = path.join(androidDir, 'app', 'build.gradle');
 if (!fs.existsSync(appGradlePath)) {
   throw new Error('android/app/build.gradle tidak ditemukan.');
 }
 let gradle = fs.readFileSync(appGradlePath, 'utf8');
+
+const rawCode = Number.parseInt(process.env.APP_VERSION_CODE || '', 10);
+const versionCode = Number.isInteger(rawCode) && rawCode > 0 ? rawCode : 1;
+const rawName = (process.env.APP_VERSION_NAME || '').trim().replace(/[^0-9A-Za-z._-]/g, '');
+const versionName = rawName || `1.0.${versionCode}`;
+
+if (/versionCode\s+\d+/.test(gradle)) {
+  gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
+} else {
+  gradle = gradle.replace(/defaultConfig\s*\{/, `defaultConfig {\n        versionCode ${versionCode}`);
+}
+
+if (/versionName\s+"[^"]*"/.test(gradle)) {
+  gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
+} else {
+  gradle = gradle.replace(/defaultConfig\s*\{/, `defaultConfig {\n        versionName "${versionName}"`);
+}
+console.log(`[patch-android] Versi APK disetel otomatis ke v${versionName} (versionCode: ${versionCode}).`);
 
 if (!gradle.includes('abiFilters')) {
   gradle = gradle.replace(

@@ -273,7 +273,7 @@ export function SingleDownloader({
       } catch {
         // Keep polling on transient hiccup
       }
-    }, 900);
+    }, 450);
   }
 
   async function handleCookieUpload(file: File) {

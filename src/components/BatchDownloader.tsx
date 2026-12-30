@@ -149,7 +149,7 @@ export function BatchDownloader({ onRecordHistory, onSwitchToConverter }: BatchD
           }
         }
       };
-      const concurrency = Math.min(2, initial.length);
+      const concurrency = Math.min(3, initial.length);
       await Promise.all(Array.from({ length: concurrency }, () => runWorker()));
       setInspectingAll(false);
       return;
@@ -325,7 +325,7 @@ export function BatchDownloader({ onRecordHistory, onSwitchToConverter }: BatchD
         } catch {
           // Retry on next poll
         }
-      }, 950);
+      }, 450);
 
       pollersRef.current.set(item.id, timer);
     } catch (err) {

@@ -21,6 +21,8 @@ const TABS: Array<{ id: InfoDocId; label: string }> = [
   { id: 'privasi', label: 'Kebijakan & Privasi' },
 ];
 
+const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0';
+
 export function InfoModal({ activeDoc, onSelectDoc, onClose }: InfoModalProps) {
   const [serverUrl, setServerUrl] = useState('');
   const [serverMsg, setServerMsg] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
@@ -266,8 +268,8 @@ export function InfoModal({ activeDoc, onSelectDoc, onClose }: InfoModalProps) {
               </div>
               )}
 
-              <p className="border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                Dikelola oleh Aed Studio Creative · Riwayat unduhan disimpan lokal pada peramban Anda.
+              <p className="border-t border-sky-200/60 pt-4 text-xs text-slate-500 dark:border-sky-300/12 dark:text-slate-400">
+                Versi <span className="font-mono font-medium text-slate-700 dark:text-sky-200">v{APP_VERSION}</span> · Dikelola oleh Aed Studio Creative · Riwayat unduhan disimpan lokal pada peramban Anda.
               </p>
             </>
           )}
@@ -309,6 +311,9 @@ export function InfoModal({ activeDoc, onSelectDoc, onClose }: InfoModalProps) {
                   Dilarang menyalahgunakan layanan untuk menyerang infrastruktur server, mengakses jaringan internal, melanggar hukum yang berlaku, atau mengunggah berkas berbahaya.
                 </p>
               </div>
+              <p className="border-t border-sky-200/60 pt-4 text-xs text-slate-500 dark:border-sky-300/12 dark:text-slate-400">
+                Dikelola oleh Aed Studio Creative · Riwayat unduhan disimpan lokal pada peramban Anda.
+              </p>
             </>
           )}
 
@@ -349,6 +354,9 @@ export function InfoModal({ activeDoc, onSelectDoc, onClose }: InfoModalProps) {
                   Daftar riwayat unduhan dan preferensi tema (terang/gelap) hanya disimpan di penyimpanan lokal peramban (<code>localStorage</code>) perangkat Anda dan dapat dihapus kapan saja dari menu <strong>Riwayat</strong>.
                 </p>
               </div>
+              <p className="border-t border-sky-200/60 pt-4 text-xs text-slate-500 dark:border-sky-300/12 dark:text-slate-400">
+                Dikelola oleh Aed Studio Creative · Riwayat unduhan disimpan lokal pada peramban Anda.
+              </p>
             </>
           )}
         </div>
